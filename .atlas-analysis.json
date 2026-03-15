@@ -1,0 +1,163 @@
+{
+  "projectType": "framework",
+  "projectName": "Luanti",
+  "projectDescription": "Luanti is a free, open-source voxel game engine with a Lua scripting API for creating games and mods.",
+  "theme": "maple",
+  "primaryColor": "#d3b656",
+  "lightColor": "#518537",
+  "darkColor": "#f0f0f0",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Getting Started",
+        "groups": [
+          {
+            "group": "Introduction",
+            "pages": ["introduction", "getting-started/installation", "getting-started/quickstart"]
+          },
+          {
+            "group": "Compiling from Source",
+            "pages": [
+              "compiling/overview",
+              "compiling/linux",
+              "compiling/windows",
+              "compiling/macos"
+            ]
+          },
+          {
+            "group": "Running a Server",
+            "pages": ["server/setup", "server/docker", "server/configuration"]
+          }
+        ]
+      },
+      {
+        "tab": "Modding Guide",
+        "groups": [
+          {
+            "group": "Mod Basics",
+            "pages": [
+              "modding/introduction",
+              "modding/mod-structure",
+              "modding/first-mod"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "modding/nodes",
+              "modding/items-tools",
+              "modding/crafting",
+              "modding/inventory",
+              "modding/players"
+            ]
+          },
+          {
+            "group": "World & Map",
+            "pages": [
+              "modding/mapgen",
+              "modding/world-format",
+              "modding/voxel-manipulation"
+            ]
+          },
+          {
+            "group": "Media & UI",
+            "pages": [
+              "modding/textures",
+              "modding/formspec",
+              "modding/hud",
+              "modding/sounds"
+            ]
+          },
+          {
+            "group": "Client-Side Mods",
+            "pages": ["modding/client-lua-api"]
+          }
+        ]
+      },
+      {
+        "tab": "Game Creation",
+        "groups": [
+          {
+            "group": "Creating a Game",
+            "pages": ["games/overview", "games/game-conf", "games/menu-images"]
+          },
+          {
+            "group": "Content",
+            "pages": ["games/texture-packs", "games/content-db"]
+          }
+        ]
+      },
+      {
+        "tab": "Lua API Reference",
+        "groups": [
+          {
+            "group": "Engine API",
+            "pages": [
+              "api/overview",
+              "api/registration",
+              "api/nodes",
+              "api/items",
+              "api/players-objects",
+              "api/environment",
+              "api/mapgen-api",
+              "api/formspec-api",
+              "api/hud-api",
+              "api/utility"
+            ]
+          },
+          {
+            "group": "Menu API",
+            "pages": ["api/menu-lua-api"]
+          }
+        ]
+      },
+      {
+        "tab": "Engine Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": ["dev/overview", "dev/code-style", "dev/android", "dev/profiling"]
+          },
+          {
+            "group": "Internals",
+            "pages": ["dev/protocol", "dev/world-format-internals"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Voxel game engine with procedural world generation",
+    "Lua scripting API for mods and games",
+    "Multiplayer server support with configurable privileges",
+    "ContentDB integration for sharing mods, games, and texture packs",
+    "Cross-platform: Linux, Windows, macOS, and Android",
+    "Formspec system for custom in-game UIs",
+    "Extensible mapgen system with multiple biome and terrain generators",
+    "Client-side modding API (experimental)"
+  ],
+  "publicApiSurface": [
+    "core.register_node(name, def)",
+    "core.register_craftitem(name, def)",
+    "core.register_tool(name, def)",
+    "core.register_craft(def)",
+    "core.register_entity(name, def)",
+    "core.register_abm(def)",
+    "core.register_lbm(def)",
+    "core.register_mapgen_script(path)",
+    "core.register_on_joinplayer(func)",
+    "core.register_on_leaveplayer(func)",
+    "core.register_on_chat_message(func)",
+    "core.register_on_player_receive_fields(func)",
+    "core.register_globalstep(func)",
+    "core.get_node(pos)",
+    "core.set_node(pos, node)",
+    "core.get_player_by_name(name)",
+    "core.get_all_craft_recipes(query_item)",
+    "core.add_entity(pos, name)",
+    "core.show_formspec(playername, formname, formspec)",
+    "core.get_modpath(modname)",
+    "core.settings:get(name)",
+    "core.settings:set(name, value)"
+  ]
+}
