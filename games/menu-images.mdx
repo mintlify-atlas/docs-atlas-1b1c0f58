@@ -1,0 +1,115 @@
+---
+title: "Menu images and music"
+description: "How to add custom main menu backgrounds, headers, footers, overlays, and background music to your Luanti game"
+---
+
+Games can replace the default main menu visuals with custom images and music. All menu assets go inside a `menu/` directory in your game's root folder.
+
+## Directory structure
+
+```text
+games/
+└── mygame/
+    ├── game.conf
+    └── menu/
+        ├── background.png
+        ├── background.1.png
+        ├── background.2.png
+        ├── header.png
+        ├── footer.png
+        ├── overlay.png
+        └── theme.ogg
+```
+
+## Image identifiers
+
+There are four image slots you can fill. Each is named by its identifier:
+
+| File name | Position / purpose |
+|---|---|
+| `background.png` | Full main menu background |
+| `header.png` | Top area of the main menu |
+| `footer.png` | Bottom area of the main menu |
+| `overlay.png` | Drawn on top of the background |
+
+All images must be PNG files.
+
+### Multiple variants
+
+You can provide multiple images for any identifier. The engine picks one at random each time the menu is shown. Name additional files by appending `.1`, `.2`, `.3`, and so on:
+
+```text
+menu/
+├── background.png     # used if only one variant exists
+├── background.1.png   # first variant
+├── background.2.png   # second variant
+└── background.3.png   # third variant
+```
+
+<Note>
+  When multiple variants exist, the unnumbered file (e.g. `background.png`) is also included in the random selection pool.
+</Note>
+
+The general naming pattern is:
+
+```text
+$identifier.$n.png
+```
+
+where `$identifier` is one of `overlay`, `background`, `footer`, or `header`, and `$n` is an ascending integer starting from `1`.
+
+## Menu music
+
+You can provide a custom background music track that plays in the main menu while your game is selected.
+
+The music file must be an Ogg Vorbis file named `theme.ogg`:
+
+```text
+menu/
+└── theme.ogg
+```
+
+### Multiple music tracks
+
+Just like images, you can supply multiple tracks. The engine randomly selects one, supporting up to 10 numbered variants:
+
+```text
+menu/
+├── theme.ogg      # included in random selection
+├── theme.1.ogg
+├── theme.2.ogg
+└── theme.3.ogg
+```
+
+<Warning>
+  The engine supports a maximum of 10 numbered music variants (`theme.1.ogg` through `theme.10.ogg`). Files numbered above 10 are ignored.
+</Warning>
+
+The naming pattern mirrors images:
+
+```text
+theme.$n.ogg
+```
+
+where `$n` is an integer from `1` to `10`.
+
+## Real-world example
+
+The Luanti Development Test game ships the following `menu/` directory:
+
+```text
+games/devtest/menu/
+├── background.png
+├── header.png
+└── icon.png
+```
+
+## Tips
+
+<Tip>
+  Use high-resolution background images. The image will be scaled to fit the player's screen, so low-resolution images may appear blurry on large displays.
+</Tip>
+
+<Tip>
+  Keep music files small. Ogg Vorbis files compress well — aim for a bitrate of 96–128 kbps for background music to keep download sizes reasonable for players installing your game.
+</Tip>

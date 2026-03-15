@@ -1,0 +1,249 @@
+---
+title: "Items and Tools"
+description: "Registering craft items and tools: item definition fields, tool capabilities, wear, and dig times."
+---
+
+Luanti has three kinds of items: **nodes** (placeable voxels), **tools** (items with wear), and **craft items** (everything else). All three share a common item definition structure and are registered with distinct functions.
+
+## Item types
+
+| Type | Registration function | Key property |
+|------|----------------------|---------------|
+| Node | `core.register_node` | Placeable in the world |
+| Tool | `core.register_tool` | Has a `wear` value (0–65535); stack size always 1 |
+| Craft item | `core.register_craftitem` | Generic item with no special engine behavior |
+
+## Registering a craft item
+
+```lua
+core.register_craftitem("mymod:iron_lump", {
+    description = "Iron Lump",
+    inventory_image = "mymod_iron_lump.png",
+    groups = {metal = 1},
+})
+```
+
+## Registering a tool
+
+```lua
+core.register_tool("mymod:pickaxe_iron", {
+    description = "Iron Pickaxe",
+    inventory_image = "mymod_pickaxe_iron.png",
+    tool_capabilities = {
+        full_punch_interval = 0.9,
+        max_drop_level = 1,
+        groupcaps = {
+            cracky = {maxlevel = 2, uses = 50, times = {[1] = 4.00, [2] = 2.00, [3] = 1.00}},
+        },
+        damage_groups = {fleshy = 4},
+    },
+})
+```
+
+## Common item definition fields
+
+```lua
+{
+    description = "",
+    -- Shown in inventory tooltips. May contain newlines.
+
+    short_description = "",
+    -- Single-line description. Falls back to first line of description.
+
+    inventory_image = "image.png",
+    -- Texture shown in the inventory GUI.
+
+    wield_image = "image.png",
+    -- Texture shown when holding the item.
+
+    wield_scale = {x = 1, y = 1, z = 1},
+    -- Scale multiplier when wielded.
+
+    stack_max = 99,
+    -- Maximum stack size. Tools are always limited to 1.
+
+    range = 4.0,
+    -- Reach distance for pointing at nodes/objects.
+
+    groups = {},
+    -- Item group memberships, e.g. {metal = 1, weapon = 1}
+
+    light_source = 0,
+    -- Glow when dropped as an item entity (0–14).
+
+    sound = {
+        breaks = <SimpleSoundSpec>,        -- When tool breaks
+        eat    = <SimpleSoundSpec>,        -- When eaten
+        punch_use     = <SimpleSoundSpec>, -- When used pointing at node/entity
+        punch_use_air = <SimpleSoundSpec>, -- When used pointing at air
+    },
+
+    on_place     = function(itemstack, placer, pointed_thing) end,
+    on_use       = function(itemstack, user, pointed_thing) end,
+    on_secondary_use = function(itemstack, user, pointed_thing) end,
+    on_drop      = function(itemstack, dropper, pos) end,
+    after_use    = function(itemstack, user, node, digparams) end,
+}
+```
+
+## Tool capabilities
+
+Tool capabilities define what a tool can dig and how fast, plus its attack damage.
+
+```lua
+tool_capabilities = {
+    -- Time in seconds for a full-strength punch
+    full_punch_interval = 1.0,
+
+    -- Highest node level this tool can drop useful items from
+    max_drop_level = 0,
+
+    -- Digging capabilities per node group
+    groupcaps = {
+        -- groupname = {maxlevel, uses, times}
+        cracky = {
+            maxlevel = 2,
+            uses     = 50,  -- uses before breaking; 0 = infinite
+            times    = {
+                [1] = 4.00, -- digging time for cracky=1 nodes (seconds)
+                [2] = 2.00, -- digging time for cracky=2 nodes
+                [3] = 1.00, -- digging time for cracky=3 nodes
+            },
+        },
+        crumbly = {
+            maxlevel = 3,
+            uses     = 30,
+            times    = {[1] = 1.50, [2] = 0.90, [3] = 0.40},
+        },
+    },
+
+    -- Damage dealt to entities when punching
+    damage_groups = {fleshy = 4},
+
+    -- Uses before breaking when punching entities (0 = infinite)
+    punch_attack_uses = nil,
+}
+```
+
+### Digging time calculation
+
+The engine selects the fastest applicable `groupcap` entry. If a node belongs to `cracky=2` and the tool has `cracky.times[2] = 2.0`, the base dig time is 2 seconds. The `level` group and `leveldiff` modify this:
+
+- `leveldiff = maxlevel - node.level`
+- Node cannot be dug if `leveldiff < 0`
+- Actual uses: `uses * 3^leveldiff`
+
+Example capability table and resulting dig times:
+
+```lua
+groupcaps = {
+    crumbly = {maxlevel = 2, uses = 20, times = {[1] = 1.60, [2] = 1.20, [3] = 0.80}}
+}
+```
+
+```
+             crumbly level: 0     1     2     3
+tool rating 1:            0.80  1.60  1.60    -
+tool rating 2:            0.60  1.20  1.20    -
+tool rating 3:            0.40  0.80  0.80    -
+```
+
+### Digging groups reference
+
+| Group | Typical nodes | Tool types |
+|-------|--------------|------------|
+| `cracky` | Stone, ore | Pickaxes |
+| `crumbly` | Dirt, sand, gravel | Shovels |
+| `choppy` | Wood, logs | Axes |
+| `snappy` | Leaves, plants, wire | Shears, scissors |
+| `oddly_breakable_by_hand` | Loose items | Hand |
+| `dig_immediate` | Torches, signs | Any |
+
+## Tool wear
+
+Wear is an integer from `0` (new) to `65535` (broken). When wear reaches 65535, the tool is removed from the inventory.
+
+```lua
+-- In an on_use or after_use callback:
+itemstack:add_wear(1000)  -- add 1000 wear points
+return itemstack
+
+-- Wear proportional to a target number of uses:
+itemstack:add_wear_by_uses(50)  -- breaks after ~50 uses
+return itemstack
+
+-- Read wear:
+local current_wear = itemstack:get_wear()  -- 0 to 65535
+```
+
+The displayed wear bar color can be customized:
+
+```lua
+wear_color = {
+    blend = "linear",
+    color_stops = {
+        [0.0] = "#ff0000",  -- fully worn: red
+        [0.5] = "#ffff00",  -- half worn: yellow
+        [1.0] = "#00ff00",  -- new: green
+    }
+}
+```
+
+## Handling `on_use`
+
+`on_use` is called when the player presses the dig/punch key while pointing at a node or entity. Return the (possibly modified) itemstack or `nil` to leave inventory unchanged.
+
+```lua
+core.register_craftitem("mymod:healing_herb", {
+    description = "Healing Herb",
+    inventory_image = "mymod_healing_herb.png",
+    on_use = function(itemstack, user, pointed_thing)
+        -- Heal the user by 4 HP
+        user:set_hp(math.min(user:get_hp() + 4, user:get_properties().hp_max))
+        -- Consume one item from the stack
+        itemstack:take_item()
+        return itemstack
+    end,
+})
+```
+
+<Warning>
+Defining `on_use` prevents the client from predicting punching/digging behavior. The interaction is forwarded to the server, which may introduce a small delay.
+</Warning>
+
+## Overriding existing items
+
+Use `core.override_item` to modify an item registered by another mod:
+
+```lua
+-- Increase the light emitted by the mese block
+core.override_item("default:mese", {
+    light_source = core.LIGHT_MAX,
+})
+
+-- Remove sounds from a node and set light_source
+core.override_item("default:mese",
+    {light_source = core.LIGHT_MAX},
+    {"sounds"}  -- fields to delete
+)
+```
+
+## ItemStack API
+
+An `ItemStack` represents one stack of items. It is created with `ItemStack(x)` where `x` can be an itemstring, table, or another `ItemStack`.
+
+| Method | Description |
+|--------|-------------|
+| `get_name()` | Returns item name, e.g. `"default:stone"` |
+| `get_count()` | Number of items in the stack |
+| `set_count(n)` | Set stack count |
+| `get_wear()` | Wear value (0–65535) |
+| `set_wear(n)` | Set wear value |
+| `add_wear(n)` | Increase wear by n |
+| `add_wear_by_uses(max_uses)` | Increase wear to break after max_uses uses |
+| `get_meta()` | Returns `ItemStackMetaRef` |
+| `take_item([n])` | Remove and return up to n items |
+| `is_empty()` | True if the stack is empty |
+| `to_string()` | Serialize to itemstring |
+| `get_definition()` | Returns the item definition table |
+| `get_tool_capabilities()` | Returns digging properties |

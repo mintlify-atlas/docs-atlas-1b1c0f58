@@ -1,0 +1,242 @@
+---
+title: "Formspec API"
+description: "Showing and closing formspecs: core.show_formspec, core.close_formspec; registering field callbacks; formspec_version; common formspec elements."
+---
+
+## Overview
+
+Formspecs are GUI dialogs defined by a string in Luanti's formspec language. They can display inventory grids, buttons, text fields, images, and more.
+
+For the full formspec language reference see the `lua_api.md` source in the Luanti repository (the Formspec section starting around line 2779).
+
+## Showing and closing formspecs
+
+### `core.show_formspec`
+
+```lua
+core.show_formspec(playername, formname, formspec)
+```
+
+Shows a formspec to the named player.
+
+<ParamField path="playername" type="string" required>Name of the player to show the formspec to.</ParamField>
+<ParamField path="formname" type="string" required>
+  Name passed to `on_player_receive_fields` callbacks. Should follow `"modname:whatever"` convention.
+
+  If empty string `""`: shows a custom temporary inventory formspec. Also updates the inventory if `set_inventory_formspec` is called.
+</ParamField>
+<ParamField path="formspec" type="string" required>The formspec string to display.</ParamField>
+
+```lua
+core.show_formspec(player:get_player_name(), "mymod:settings",
+    "formspec_version[4]" ..
+    "size[8,6]" ..
+    "label[0,0;Settings]" ..
+    "button_exit[3,5;2,1;save;Save]"
+)
+```
+
+### `core.close_formspec`
+
+```lua
+core.close_formspec(playername, formname)
+```
+
+Closes an open formspec. The `formname` must exactly match the one given to `show_formspec`.
+
+To close any open formspec regardless of name:
+```lua
+core.close_formspec(playername, "")
+```
+<Warning>Use `close_formspec(playername, "")` only when absolutely necessary, as it may close unintended formspecs.</Warning>
+
+## Receiving formspec fields
+
+### `core.register_on_player_receive_fields`
+
+```lua
+core.register_on_player_receive_fields(function(player, formname, fields) end)
+```
+
+Registers a callback invoked whenever the server receives input from a player through a formspec.
+
+<ParamField path="player" type="ObjectRef">The player who submitted the form.</ParamField>
+<ParamField path="formname" type="string">The formspec name from `show_formspec`.</ParamField>
+<ParamField path="fields" type="table">
+  Table of field values indexed by element name.
+
+  Special keys:
+  - `["quit"] = "true"`: Player actively closed the form.
+  - `["try_quit"] = "true"`: Player tried to close a form with `allow_close[false]`.
+  - `["key_enter"] = "true"`: Enter pressed. If on a text field, `key_enter_field` contains the field name.
+</ParamField>
+
+<Note>Return `true` to stop further handlers from being called. Newest-registered handlers are called first.</Note>
+
+<Note>This callback is NOT called for node metadata formspecs. Those use `on_receive_fields` in the node definition.</Note>
+
+```lua
+core.register_on_player_receive_fields(function(player, formname, fields)
+    if formname ~= "mymod:settings" then return end
+    if fields.save then
+        -- handle save button
+        return true
+    end
+end)
+```
+
+## Formspec version
+
+Formspecs can declare their version to use newer syntax:
+
+```
+formspec_version[4]
+```
+
+This should be placed at the very beginning of the formspec string. Higher versions support additional elements and different coordinate systems.
+
+## Escaping
+
+### `core.formspec_escape`
+
+```lua
+local escaped = core.formspec_escape(string)
+```
+
+Escapes the characters `[`, `]`, `\`, `,`, and `;` which cannot be used unescaped in formspecs.
+
+```lua
+local name = core.formspec_escape(player:get_player_name())
+```
+
+### `core.hypertext_escape`
+
+```lua
+local escaped = core.hypertext_escape(string)
+```
+
+Escapes `\`, `<`, and `>` for use inside `hypertext[]` elements. Not safe for tag attributes.
+
+## Common formspec elements
+
+All coordinates are in formspec units (roughly 64px per unit at default scale) unless `formspec_version[4]` or higher is set, in which case pixels are used.
+
+<AccordionGroup>
+  <Accordion title="size[] — Window size">
+    ```
+    size[W,H]
+    size[W,H;fixed_size]
+    ```
+    Sets the window dimensions. Required as the first element (after `formspec_version`).
+  </Accordion>
+
+  <Accordion title="label[] — Text label">
+    ```
+    label[X,Y;text]
+    ```
+    Displays a non-interactive text label.
+  </Accordion>
+
+  <Accordion title="button[] / button_exit[] — Buttons">
+    ```
+    button[X,Y;W,H;name;label]
+    button_exit[X,Y;W,H;name;label]
+    ```
+    `button_exit` closes the form when clicked. The `name` appears in `fields` when pressed.
+  </Accordion>
+
+  <Accordion title="field[] / textarea[] — Text input">
+    ```
+    field[X,Y;W,H;name;label;default]
+    textarea[X,Y;W,H;name;label;default]
+    ```
+    Text input fields. Value appears in `fields[name]` when submitted.
+  </Accordion>
+
+  <Accordion title="list[] — Inventory grid">
+    ```
+    list[location;listname;X,Y;W,H]
+    list[location;listname;X,Y;W,H;starting_item_index]
+    ```
+    Displays an inventory list as a grid.
+
+    `location` can be:
+    - `current_player` — the player's inventory
+    - `nodemeta:X,Y,Z` — a node's inventory
+    - `detached:name` — a detached inventory
+  </Accordion>
+
+  <Accordion title="listring[] — Shift-click transfer">
+    ```
+    listring[location;listname]
+    ```
+    Defines pairs of inventory lists for shift-click transfer.
+  </Accordion>
+
+  <Accordion title="image[] — Image display">
+    ```
+    image[X,Y;W,H;texture_name]
+    ```
+    Displays a texture.
+  </Accordion>
+
+  <Accordion title="checkbox[] — Checkbox">
+    ```
+    checkbox[X,Y;name;label;selected]
+    ```
+    `selected` is `"true"` or `"false"`. Value appears as `"true"` or `"false"` in fields.
+  </Accordion>
+
+  <Accordion title="dropdown[] — Dropdown list">
+    ```
+    dropdown[X,Y;W;name;item1,item2,...;selected_idx]
+    dropdown[X,Y;W,H;name;item1,item2,...;selected_idx;index_event]
+    ```
+  </Accordion>
+
+  <Accordion title="tabheader[] — Tab strip">
+    ```
+    tabheader[X,Y;name;tab1,tab2,...;current_tab]
+    ```
+    Tab index (1-based) appears in `fields[name]`.
+  </Accordion>
+
+  <Accordion title="textlist[] — Scrollable list">
+    ```
+    textlist[X,Y;W,H;name;listelem1,listelem2,...]
+    textlist[X,Y;W,H;name;listelem1,...;selected_idx;transparent]
+    ```
+    Selection events parsed with `core.explode_textlist_event`.
+  </Accordion>
+
+  <Accordion title="scrollbar[] — Scroll bar">
+    ```
+    scrollbar[X,Y;W,H;orientation;name;value]
+    ```
+    Events parsed with `core.explode_scrollbar_event`.
+  </Accordion>
+
+  <Accordion title="bgcolor[] / background[] — Styling">
+    ```
+    bgcolor[color;fullscreen]
+    background[X,Y;W,H;texture_name]
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Event helpers
+
+```lua
+core.explode_table_event(string)       -- returns {type="CHG", row=1, column=2}
+core.explode_textlist_event(string)    -- returns {type="CHG", index=1}
+core.explode_scrollbar_event(string)   -- returns {type="CHG", value=500}
+-- type is: "INV" (nothing), "CHG" (selected/changed), "DCL" (double-click)
+```
+
+## Death screen
+
+```lua
+core.show_death_screen(player, reason)
+```
+
+Called when the death screen should be shown. Override to display a custom screen. For general death handling, use `core.register_on_dieplayer` instead.

@@ -1,0 +1,192 @@
+---
+title: "Voxel Manipulation"
+description: "Fast bulk reading and writing of map nodes using VoxelManip (LVM) and VoxelArea in Luanti."
+---
+
+`VoxelManip` (often called LVM, the Lua Voxel Manipulator) is a low-level interface for reading and writing large regions of the map in bulk. It bypasses node callbacks and rollback logging in exchange for much higher throughput.
+
+<Warning>
+  VoxelManip does **not** call `on_construct`, `on_destruct`, or related node callbacks. It also does not generate rollback records. Use `core.set_node()` when you need those behaviors.
+</Warning>
+
+## When to use VoxelManip
+
+VoxelManip is faster than `core.set_node()` loops only when modifying large areas. For a 3×3×3 cube or smaller, `core.set_node()` is typically faster. Always benchmark both approaches for your specific use case.
+
+**Ideal use cases:**
+- `on_generated` callbacks for procedural terrain modification
+- Placing large structures or schematics
+- Flood-filling areas with a node type
+
+## Creating a VoxelManip object
+
+```lua
+-- Create and immediately load a region
+local vm = VoxelManip(pos1, pos2)
+
+-- Or create empty, load later
+local vm = VoxelManip()
+local emin, emax = vm:read_from_map(pos1, pos2)
+
+-- Or use the core helper (same as VoxelManip())
+local vm = core.get_voxel_manip(pos1, pos2)
+```
+
+`read_from_map` returns the **actual** loaded bounds, which are MapBlock-aligned and may be larger than the requested area.
+
+## Reading and writing node data
+
+VoxelManip exposes three parallel arrays:
+
+| Array | Method | Content |
+|-------|--------|---------|
+| Node content IDs | `get_data()` / `set_data()` | Integer node type IDs |
+| Light data (param1) | `get_light_data()` / `set_light_data()` | Day + night light, packed as `day + night*16` |
+| Param2 data | `get_param2_data()` / `set_param2_data()` | Rotation, color, etc. |
+
+```lua
+local vm = VoxelManip()
+local emin, emax = vm:read_from_map(pos1, pos2)
+
+local data  = vm:get_data()
+local area  = VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+
+local c_stone = core.get_content_id("default:stone")
+local c_air   = core.get_content_id("air")
+
+-- Replace all stone with air in a sub-region
+for z = pos1.z, pos2.z do
+    for y = pos1.y, pos2.y do
+        for x = pos1.x, pos2.x do
+            local i = area:index(x, y, z)
+            if data[i] == c_stone then
+                data[i] = c_air
+            end
+        end
+    end
+end
+
+vm:set_data(data)
+vm:write_to_map(true) -- true = recalculate lighting
+```
+
+<Tip>
+  Pass a pre-allocated buffer table to `get_data(buffer)` to avoid creating a new table on every call. This significantly reduces garbage collection pressure in `on_generated` callbacks.
+</Tip>
+
+## Content IDs
+
+Content IDs are integer identifiers for node types used internally by VoxelManip.
+
+```lua
+local c_stone = core.get_content_id("default:stone")
+local name    = core.get_name_from_content_id(c_stone)
+```
+
+Built-in content ID constants:
+
+```lua
+core.CONTENT_UNKNOWN  -- "unknown" nodes
+core.CONTENT_AIR      -- "air" nodes  
+core.CONTENT_IGNORE   -- "ignore" nodes (unloaded areas)
+```
+
+## Flat array format and VoxelArea
+
+All data arrays use a 1-based flat (linear) layout. `VoxelArea` handles index math.
+
+```lua
+local area = VoxelArea(emin, emax)
+
+-- Convert (x, y, z) to array index
+local i = area:index(x, y, z)
+
+-- Convert array index back to position
+local pos = area:position(i)
+
+-- Iterate a sub-region efficiently
+for i in area:iter(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z) do
+    data[i] = c_air
+end
+```
+
+The manual index formula:
+```
+i = (z - emin.z) * Ny * Nx + (y - emin.y) * Nx + (x - emin.x) + 1
+```
+where `Nx = emax.x - emin.x + 1` and `Ny = emax.y - emin.y + 1`.
+
+### Stride constants
+
+```lua
+local area = VoxelArea(emin, emax)
+-- area.ystride  = Nx          (steps per +y)
+-- area.zstride  = Nx * Ny     (steps per +z)
+```
+
+This lets you walk along an axis without re-computing the full index:
+
+```lua
+local base = area:index(x, y, z)
+local above = base + area.ystride
+local below = base - area.ystride
+```
+
+## Mapgen VoxelManip
+
+Inside `on_generated`, you can retrieve the same VoxelManip object used by the engine's mapgen:
+
+```lua
+core.register_on_generated(function(minp, maxp, seed)
+    local vm, emin, emax = core.get_mapgen_object("voxelmanip")
+
+    -- vm is already loaded; no need to call read_from_map
+    local data = vm:get_data()
+    local area = VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+
+    -- ... modify data ...
+
+    vm:set_data(data)
+    -- Recalculate lighting after modifying terrain
+    vm:calc_lighting()
+    vm:write_to_map()
+    -- Update any liquid nodes you placed
+    vm:update_liquids()
+end)
+```
+
+<Note>
+  The VoxelManip area in `on_generated` is **not** the same as the `minp`/`maxp` chunk bounds. It is larger (MapBlock-aligned). Always use `emin`/`emax` from `get_mapgen_object`.
+</Note>
+
+### Additional mapgen objects
+
+These are also available inside `on_generated`:
+
+```lua
+local hmap      = core.get_mapgen_object("heightmap")   -- y coords of ground
+local bmap      = core.get_mapgen_object("biomemap")    -- biome IDs per column
+local heatmap   = core.get_mapgen_object("heatmap")     -- temperature values
+local humidmap  = core.get_mapgen_object("humiditymap") -- humidity values
+```
+
+## VoxelManip method reference
+
+```lua
+vm:read_from_map(p1, p2)          -- Load map region; returns emin, emax
+vm:initialize(p1, p2 [, node])    -- Clear and resize without map data (5.13+)
+vm:write_to_map([light])          -- Commit data back to the map
+vm:get_node_at(pos)               -- Returns MapNode table at pos
+vm:set_node_at(pos, node)         -- Set a single node
+vm:get_data([buffer])             -- Returns content ID array
+vm:set_data(data)                 -- Sets content ID array
+vm:get_light_data([buffer])       -- Returns param1 (light) array
+vm:set_light_data(light_data)     -- Sets param1 array
+vm:get_param2_data([buffer])      -- Returns param2 array
+vm:set_param2_data(param2_data)   -- Sets param2 array
+vm:calc_lighting([p1, p2], [propagate_shadow])  -- Recalculate lighting
+vm:set_lighting(light [, p1, p2]) -- Set uniform lighting
+vm:update_liquids()               -- Trigger liquid flow updates
+vm:get_emerged_area()             -- Returns actual emin, emax
+vm:close()                        -- Free memory (5.13+)
+```

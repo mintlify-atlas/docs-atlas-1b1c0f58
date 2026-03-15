@@ -1,0 +1,223 @@
+---
+title: "Texture packs"
+description: "How to create, structure, and distribute texture packs for Luanti, including texture_pack.conf, override.txt, and the server texture pack"
+---
+
+Texture packs let you replace the textures provided by any mod with your own artwork. Players install texture packs independently of games or mods, and the client applies them on top of whatever the server sends.
+
+## Directory structure
+
+Texture packs live in the `textures/` directory alongside the engine:
+
+```text
+textures/
+├── My Texture Pack/
+│   ├── texture_pack.conf
+│   ├── screenshot.png
+│   ├── override.txt
+│   ├── default_stone.png
+│   ├── default_dirt.png
+│   └── default_apple.png
+└── Another Texture Pack/
+```
+
+<Warning>
+  A texture pack folder must not be named `base`. That name is reserved for the engine's built-in fallback textures located at `textures/base/pack`.
+</Warning>
+
+## texture_pack.conf
+
+Every texture pack should include a `texture_pack.conf` file. It is a key-value config file with the following keys:
+
+| Key | Description |
+|---|---|
+| `name` | The texture pack name. Allows Luanti to identify the pack even if the folder is renamed. |
+| `title` | Human-readable title shown in the main menu. |
+| `description` | Short description shown in the content tab. |
+| `author` | The author's ContentDB username. |
+| `textdomain` | Textdomain for translating `title` and `description`. Defaults to the texture pack name. |
+
+```ini texture_pack.conf
+name = my_texture_pack
+title = My Texture Pack
+description = A clean, minimal art style for Luanti.
+author = yourcontentdbusername
+```
+
+## Texture files
+
+Any PNG file placed in the texture pack directory will override the texture of the same name from any mod. For example, to replace the apple texture from Minetest Game:
+
+```text
+My Texture Pack/
+└── default_apple.png
+```
+
+Texture names follow the convention `<modname>_<texturename>.png`. Your replacement textures do not need to be the same resolution as the originals, though a few engine textures have fixed size requirements.
+
+## screenshot.png
+
+A preview image shown in the texture pack manager. It should have an aspect ratio of 3:2 and a minimum size of 300×200 pixels.
+
+## override.txt
+
+`override.txt` lets you apply textures to specific faces or slots of nodes and items without renaming your texture files to match the original names.
+
+### Syntax
+
+Each non-empty, non-comment line is a rule:
+
+```text
+itemname target texture
+```
+
+For example:
+
+```text override.txt
+# Replace grass block sides with stone
+default:dirt_with_grass sides default_stone.png
+
+# Replace sword inventory icon
+default:sword_steel inventory my_steel_sword.png
+
+# Replace tree top and bottom faces
+default:tree top,bottom my_special_tree.png
+
+# Apply a texture modifier
+default:dirt_with_grass sides default_stone.png^[brighten
+```
+
+Lines starting with `#` or empty lines are treated as comments.
+
+### Available targets
+
+| Target | Applies to |
+|---|---|
+| `left` | x− face |
+| `right` | x+ face |
+| `front` | z− face |
+| `back` | z+ face |
+| `top` | y+ face |
+| `bottom` | y− face |
+| `sides` | x−, x+, z−, z+ faces |
+| `all` or `*` | All faces |
+| `special1`–`special6` | Entries in the `special_tiles` list |
+| `inventory` | Inventory slot texture |
+| `wield` | Texture when held by the player |
+| `align_world=N` | Sets world-align behavior; `N` is an integer [0, 255] |
+
+<Note>
+  Nodes support all targets. Non-node items only support `inventory` and `wield`.
+</Note>
+
+### Multiple targets on one line
+
+You can comma-separate multiple targets:
+
+```text
+default:tree top,bottom my_special_tree.png
+```
+
+### Texture modifiers
+
+Texture modifiers (as documented in the Lua API reference) work in `override.txt`:
+
+```text
+default:dirt_with_grass sides default_stone.png^[brighten
+```
+
+### Special targets for specific drawtypes
+
+<AccordionGroup>
+  <Accordion title="flowingliquid">
+    - `special1` — top texture
+    - `special2` — side texture
+  </Accordion>
+  <Accordion title="allfaces_optional">
+    - `special1` — texture used in simple leaves rendering mode
+  </Accordion>
+  <Accordion title="glasslike_framed and glasslike_framed_optional">
+    - `special1` — liquid texture when the node contains a liquid
+  </Accordion>
+  <Accordion title="plantlike_rooted">
+    - `special1` — the plant's texture
+  </Accordion>
+</AccordionGroup>
+
+## The server texture pack
+
+If a texture pack named `server` exists in the `textures/` directory, its textures replace textures sent to all connecting clients — regardless of the client's own texture pack setting.
+
+```text
+textures/
+└── server/
+    ├── texture_pack.conf
+    └── my_mod_texture.png
+```
+
+The client's own texture pack still takes precedence over the server texture pack. The server pack only affects textures the client has not overridden locally.
+
+<Tip>
+  The server texture pack is useful when running a public server where you want all players to see consistent branding or art, without requiring them to install anything manually.
+</Tip>
+
+## Special engine textures
+
+The following textures are hardcoded into the engine and can be overridden by any texture pack. All default versions are in `textures/base/pack`.
+
+<Tabs>
+  <Tab title="Gameplay">
+    | Texture | Description |
+    |---|---|
+    | `bubble.png` | Breath bubble (default 12×12) |
+    | `bubble_gone.png` | Empty breath slot |
+    | `crack_anylength.png` | Node overlay while digging |
+    | `crosshair.png` | Screen centre crosshair |
+    | `object_crosshair.png` | Crosshair when pointing at an object |
+    | `halo.png` | Node highlight mesh |
+    | `heart.png` | Health point icon (default 12×12) |
+    | `heart_gone.png` | Empty health slot |
+    | `wieldhand.png` | Wield hand model texture |
+    | `player.png` | Front texture of 2D sprite player |
+    | `player_back.png` | Back texture of 2D sprite player |
+    | `no_texture.png` | Fallback for unspecified textures |
+    | `unknown_item.png` | Shown when an item definition is missing |
+    | `unknown_node.png` | Shown when a node definition is missing |
+    | `unknown_object.png` | Shown when an entity definition is missing |
+  </Tab>
+  <Tab title="Sky & minimap">
+    | Texture | Description |
+    |---|---|
+    | `sun.png` | Sun texture (generated by default) |
+    | `sun_tonemap.png` | Tonemap used when `sun.png` is present |
+    | `moon.png` | Moon texture (generated by default) |
+    | `moon_tonemap.png` | Tonemap used when `moon.png` is present |
+    | `sunrisebg.png` | Sky texture at sunrise |
+    | `minimap_mask_round.png` | Round minimap mask |
+    | `minimap_mask_square.png` | Square minimap mask |
+    | `minimap_overlay_round.png` | Round minimap overlay |
+    | `minimap_overlay_square.png` | Square minimap overlay |
+    | `object_marker_red.png` | Other players on the minimap |
+    | `player_marker.png` | Own player on the square minimap |
+  </Tab>
+  <Tab title="Main menu">
+    | Texture | Description |
+    |---|---|
+    | `menu_header.png` | Header when no texture pack is selected |
+    | `no_screenshot.png` | Placeholder when no screenshot exists |
+    | `server_flags_creative.png` | Creative server icon |
+    | `server_flags_damage.png` | Damage-enabled server icon |
+    | `server_flags_favorite.png` | Favourite server icon |
+    | `server_flags_pvp.png` | PvP-enabled server icon |
+  </Tab>
+  <Tab title="Loading screen">
+    | Texture | Description |
+    |---|---|
+    | `progress_bar.png` | Foreground of the loading progress bar |
+    | `progress_bar_bg.png` | Background of the loading progress bar |
+  </Tab>
+</Tabs>
+
+<Note>
+  The default textures for `player.png`, `player_back.png`, and `wieldhand.png` are intentional placeholders. Games are expected to override them.
+</Note>

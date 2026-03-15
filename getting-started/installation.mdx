@@ -1,0 +1,133 @@
+---
+title: "Installation"
+description: "Install Luanti on Linux, Windows, macOS, or Android."
+---
+
+Luanti is a free, open-source voxel game engine. Prebuilt packages are available for all major platforms.
+
+<Tabs>
+  <Tab title="Linux">
+    Luanti is available from most major distribution repositories.
+
+    <Tabs>
+      <Tab title="Debian / Ubuntu">
+        ```bash
+        sudo apt install luanti
+        ```
+      </Tab>
+      <Tab title="Fedora">
+        ```bash
+        sudo dnf install luanti
+        ```
+      </Tab>
+      <Tab title="Arch Linux">
+        ```bash
+        sudo pacman -S luanti
+        ```
+      </Tab>
+      <Tab title="openSUSE">
+        ```bash
+        sudo zypper install luanti
+        ```
+      </Tab>
+    </Tabs>
+
+    <Tip>
+      Distribution packages may lag behind the latest release. To run the newest version, consider [compiling from source](/compiling/linux) or downloading a portable build from the official website.
+    </Tip>
+
+    **File paths on Linux (installed)**
+
+    | Location | Path |
+    |----------|------|
+    | Binary | `/usr/bin` |
+    | Shared data | `/usr/share/minetest` |
+    | User data | `~/.minetest` or `$MINETEST_USER_PATH` |
+
+    Worlds are stored in `~/.minetest/worlds/`.
+  </Tab>
+
+  <Tab title="Windows">
+    <Steps>
+      <Step title="Download the installer">
+        Go to [luanti.org](https://www.luanti.org/) and download the latest Windows installer (`.exe`) or the portable `.zip` archive.
+      </Step>
+      <Step title="Run the installer">
+        Double-click the `.exe` and follow the on-screen prompts. The installer will place Luanti in `C:\Program Files\Minetest` by default.
+      </Step>
+      <Step title="Launch Luanti">
+        Open Luanti from the Start menu or from the installation directory.
+      </Step>
+    </Steps>
+
+    **File paths on Windows**
+
+    | Location | Path |
+    |----------|------|
+    | Binary | `C:\Program Files\Minetest\bin` |
+    | Shared data | `C:\Program Files\Minetest` |
+    | User data | `%APPDATA%\Minetest` or `%MINETEST_USER_PATH%` |
+
+    <Note>
+      The portable `.zip` build uses `RUN_IN_PLACE` mode: all data including worlds and configuration are stored relative to the executable directory.
+    </Note>
+  </Tab>
+
+  <Tab title="macOS">
+    <Steps>
+      <Step title="Download the .dmg">
+        Download the latest macOS disk image from [luanti.org](https://www.luanti.org/).
+      </Step>
+      <Step title="Install the application">
+        Open the `.dmg` and drag `luanti.app` to your Applications folder.
+      </Step>
+      <Step title="Launch Luanti">
+        Open Luanti from Applications. On first launch, macOS may require you to approve the app in **System Settings → Privacy & Security**.
+      </Step>
+    </Steps>
+
+    **File paths on macOS**
+
+    | Location | Path |
+    |----------|------|
+    | Binary | `Contents/MacOS` |
+    | Shared data | `Contents/Resources` |
+    | User data | `Contents/User`, `~/Library/Application Support/minetest`, or `$MINETEST_USER_PATH` |
+  </Tab>
+
+  <Tab title="Android">
+    Luanti is available on the Google Play Store and as a direct APK download.
+
+    <Steps>
+      <Step title="Install from Google Play">
+        Search for **Luanti** on the Google Play Store and tap **Install**.
+      </Step>
+      <Step title="Or install the APK">
+        Download the APK from [luanti.org](https://www.luanti.org/) and enable **Install from unknown sources** in your device settings before installing.
+      </Step>
+      <Step title="Launch and configure">
+        Open Luanti, grant any requested permissions, and proceed to the main menu.
+      </Step>
+    </Steps>
+
+    <Note>
+      Touchscreen controls are enabled automatically on Android. You can adjust the control style in **Settings → Controls → Touchscreen**.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Configuration file
+
+The configuration file is created the first time you close Luanti. Its default location is:
+
+```
+user/minetest.conf
+```
+
+You can specify a custom path at startup:
+
+```bash
+luanti --config /path/to/minetest.conf
+```
+
+A run-in-place build also searches for the configuration file at `location_of_exe/../minetest.conf` and `location_of_exe/../../minetest.conf`.

@@ -1,0 +1,370 @@
+---
+title: "Main Menu Lua API"
+description: "Main menu Lua API: core.button_handler, core.event_handler, core.start, core.close, core.get_games, core.get_content_info, filesystem, HTTP, and settings."
+---
+
+## Overview
+
+The Luanti main menu is implemented in Lua inside `builtin/mainmenu/`. This API reference covers the functions and callbacks available in the menu environment.
+
+The main menu is defined as a formspec. See `lua_api.md` for the formspec language reference.
+
+<Note>
+  The main menu Lua environment is separate from the in-game mod environment. Only the functions documented here are available in menu scripts.
+</Note>
+
+## Callbacks
+
+### `core.button_handler`
+
+```lua
+function core.button_handler(fields)
+    -- fields = {name1 = value1, name2 = value2, ...}
+end
+```
+
+Called when a button in the main menu formspec is pressed. Override this function to handle button events.
+
+### `core.event_handler`
+
+```lua
+function core.event_handler(event)
+end
+```
+
+Called for menu-level events.
+
+<ParamField path="event" type="string">
+  Event name. Possible values:
+  - `"MenuQuit"` — Derived from the `quit` event.
+  - `"FullscreenChange"` — Fullscreen toggled.
+  - `"Refresh"` — Issued by the server list.
+</ParamField>
+
+### `core.on_before_close`
+
+```lua
+function core.on_before_close()
+end
+```
+
+Called before the menu is closed, either to exit or to join a game.
+
+## Core menu actions
+
+### `core.start`
+
+```lua
+core.start()
+```
+
+Starts a game session using the `gamedata` global table. The table must be set before calling this function.
+
+```lua
+gamedata = {
+    playername     = "player",
+    password       = "",
+    address        = "",       -- empty for local server
+    port           = 30000,
+    selected_world = 1,        -- world index; 0 for client mode
+    singleplayer   = true,
+}
+core.start()
+```
+
+### `core.close`
+
+```lua
+core.close()
+```
+
+Exits the Luanti engine.
+
+## Games and content
+
+### `core.get_games`
+
+```lua
+local games = core.get_games()
+```
+
+Returns an indexed table of all installed games.
+
+<ResponseField name="return" type="table">
+  Each entry contains:
+  ```lua
+  {
+      id             = "gameid",
+      path           = "/absolute/path/to/game",
+      gamemods_path  = "/path/to/game/mods",
+      title          = "Game Title",
+      menuicon_path  = "/path/to/icon.png",
+      author         = "author",
+      aliases        = {["alias"] = true},
+  }
+  ```
+  Note: `name` is deprecated; use `title` instead.
+</ResponseField>
+
+### `core.get_content_info`
+
+```lua
+local info = core.get_content_info(path)
+```
+
+Returns metadata about a content package (mod, modpack, game, or texture pack) at the given path.
+
+<ResponseField name="return" type="table">
+  ```lua
+  {
+      name             = "technical_id",
+      type             = "mod" or "modpack" or "game" or "txp" or "unknown",
+      title            = "Human Readable Title",
+      description      = "description",
+      author           = "author",
+      path             = "path/to/content",
+      textdomain       = "textdomain",
+      depends          = {"mod_names"},         -- mods only
+      optional_depends = {"optional_mod_names"}, -- mods only
+  }
+  ```
+</ResponseField>
+
+### `core.get_mod_list`
+
+```lua
+local list = core.get_mod_list(path, virtual_path)
+```
+
+Returns a flat list of mod and modpack information found within the specified path. Each entry has fields: `name`, `author`, `release`, `description`, `path`, `virtual_path`, `is_name_explicit`, `is_modpack`, `modpack_depth`.
+
+### `core.check_mod_configuration`
+
+```lua
+local result = core.check_mod_configuration(world_path, mod_paths)
+```
+
+Checks whether a mod configuration is valid.
+
+<ResponseField name="return" type="table">
+  ```lua
+  {
+      is_consistent  = true,
+      unsatisfied_mods = {},  -- list of mod specs
+      satisfied_mods   = {},  -- list of mod specs
+      error_message    = nil, -- string or nil
+  }
+  ```
+</ResponseField>
+
+## Worlds
+
+### `core.get_worlds`
+
+```lua
+local worlds = core.get_worlds()
+```
+
+<ResponseField name="return" type="table">
+  Indexed list of world entries:
+  ```lua
+  {
+      [1] = {
+          path   = "/absolute/path/to/world",
+          name   = "World Name",
+          gameid = "gameid",
+      },
+      ...
+  }
+  ```
+</ResponseField>
+
+### `core.create_world`
+
+```lua
+core.create_world(worldname, gameid, init_settings)
+```
+
+### `core.delete_world`
+
+```lua
+core.delete_world(index)
+```
+
+## Paths and filesystem
+
+```lua
+core.get_user_path()        -- path to global user data directory
+core.get_modpath()          -- path to global mod directory (user path)
+core.get_modpaths()         -- table of virtual_path -> actual_path for all mod dirs
+core.get_clientmodpath()    -- path to client-side mod directory
+core.get_gamepath()         -- path to global game directory
+core.get_texturepath()      -- path to default textures
+core.get_builtin_path()     -- path to builtin root
+core.get_cache_path()       -- path to cache directory
+core.get_temp_path(param)   -- path to a new temporary file/folder
+```
+
+### Filesystem operations
+
+```lua
+core.create_dir(path)                              -- returns boolean
+core.delete_dir(path)                              -- returns boolean
+core.copy_dir(source, destination, keep_source)    -- returns boolean
+core.is_dir(path)                                  -- returns boolean
+core.extract_zip(zipfile, destination)             -- returns boolean
+```
+
+<Note>
+  Use `DIR_DELIM` as the directory separator instead of hardcoding `/` or `\`, as these differ between operating systems:
+  ```lua
+  "my" .. DIR_DELIM .. "path" .. DIR_DELIM .. "file"
+  ```
+</Note>
+
+## Formspec functions
+
+```lua
+core.update_formspec(formspec)           -- update the displayed main menu formspec
+core.get_table_index(tablename)          -- returns selected index
+core.formspec_escape(string)            -- escapes special formspec characters
+core.explode_table_event(string)        -- returns {type, row, column}
+core.explode_textlist_event(string)     -- returns {type, index}
+core.set_formspec_prepend(formspec)     -- prepend to all formspecs (for theming)
+core.get_formspec_version()             -- returns max supported formspec version
+```
+
+## GUI / display
+
+```lua
+core.set_background(type, texturepath, tile, minsize)
+-- type: "background", "overlay", "header", "footer"
+
+core.set_clouds(bool)
+core.set_clouds_color(colorString)
+core.set_sky_color(colorString)          -- "#RRGGBB" format
+core.set_topleft_text(text)
+core.show_touchscreen_layout()
+
+core.show_path_select_dialog(formname, caption, is_file_select)
+-- Shows a file/folder picker. Returns selected path or nil.
+
+core.get_active_driver()      -- e.g. "opengl"
+core.get_active_renderer()    -- e.g. "OpenGL 4.6"
+core.get_window_info()        -- returns window size, scaling info
+```
+
+## HTTP requests
+
+### `core.get_http_api`
+
+```lua
+local http = core.get_http_api()
+```
+
+Returns an `HTTPApiTable` if cURL support is compiled in.
+
+```lua
+http.fetch_sync(req)           -- synchronous, returns HTTPRequestResult
+http.fetch_async(req)          -- asynchronous, returns handle
+http.fetch_async_get(handle)   -- returns HTTPRequestResult for handle
+```
+
+### `core.download_file`
+
+```lua
+local success = core.download_file(url, target)
+```
+
+### HTTP definitions
+
+```lua
+-- HTTPRequest
+{
+    url          = "https://example.org",
+    timeout      = 10,
+    post_data    = "raw data" or {field = "value"},
+    user_agent   = "MyAgent",
+    extra_headers = {"Accept: application/json"},
+    multipart    = false,
+}
+
+-- HTTPRequestResult
+{
+    completed  = true,
+    succeeded  = true,
+    timeout    = false,
+    code       = 200,
+    data       = "response body",
+}
+```
+
+## Settings
+
+```lua
+core.settings:set(name, value)
+core.settings:get(name)          -- returns string or nil
+core.settings:set_bool(name, value)
+core.settings:get_bool(name)     -- returns boolean or nil
+core.settings:save()             -- save all settings
+```
+
+## Logging and helpers
+
+```lua
+core.debug(line)                -- always printed to stderr
+core.log(line)
+core.log(loglevel, line)        -- loglevel: "error", "action", "info", "verbose"
+
+core.parse_json(string, nullvalue) -- JSON -> Lua
+core.get_us_time()                 -- microsecond timestamp
+core.gettext(string)               -- gettext translation lookup
+core.is_yes(arg)                   -- returns boolean
+core.encode_base64(string)
+core.decode_base64(string)
+core.urlencode(str)
+core.get_mapgen_names(include_hidden)  -- returns list of mapgen algorithm names
+
+core.get_min_supp_proto()  -- minimum supported network protocol version
+core.get_max_supp_proto()  -- maximum supported network protocol version
+core.open_url(url)         -- open URL in browser, returns false on failure
+core.open_dir(path)        -- open path in file browser
+core.share_file(path)      -- Android only: share file via system popup
+```
+
+## Async
+
+```lua
+core.handle_async(async_job, parameters, finished)
+-- async_job: function(params) -> result
+-- parameters: table passed to async_job
+-- finished: function(result) called on completion
+```
+
+Limitations in async calls:
+- No access to global Lua variables
+- No access to functions that modify the menu (like `core.start`, `core.close`)
+
+## Sound
+
+```lua
+local handle = core.sound_play(spec, looped)
+-- spec: SimpleSoundSpec (see lua_api.md)
+-- looped: boolean
+
+handle:stop()
+-- or:
+core.sound_stop(handle)
+```
+
+## Content translation
+
+```lua
+core.get_content_translation(path, domain, string)
+-- Translates string using the given textdomain in the content at path.
+-- Example:
+core.get_content_translation(
+    "mods/mymod", "mymod",
+    core.translate("mymod", "Hello World")
+)
+```

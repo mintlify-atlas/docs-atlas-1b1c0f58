@@ -1,0 +1,159 @@
+---
+title: "Publishing to ContentDB"
+description: "How to publish mods, games, and texture packs to ContentDB, including required metadata fields, screenshots, and the release field"
+---
+
+ContentDB is the official community package repository for Luanti, available at [content.luanti.org](https://content.luanti.org). Players can browse and install content directly from the main menu. Publishing your work there makes it discoverable by thousands of players.
+
+## Package types
+
+ContentDB hosts three types of packages:
+
+<CardGroup cols={3}>
+  <Card title="Mods" icon="puzzle-piece">
+    Add new nodes, items, gameplay mechanics, or API libraries. Installed per-world and toggled by the player.
+  </Card>
+  <Card title="Games" icon="cube">
+    Complete play experiences built on the engine. Selected when creating a new world.
+  </Card>
+  <Card title="Texture packs" icon="palette">
+    Replace textures engine-wide. Applied client-side regardless of which game or mods are active.
+  </Card>
+</CardGroup>
+
+## Required metadata
+
+Before submitting a package, ensure the relevant configuration file is complete and accurate.
+
+<Tabs>
+  <Tab title="Mods (mod.conf)">
+    ```ini mod.conf
+    name = my_mod
+    title = My Mod
+    description = A short description shown in the content tab.
+    author = yourcontentdbusername
+    ```
+
+    | Key | Required for ContentDB | Notes |
+    |---|---|---|
+    | `name` | Yes | Must match the mod folder name |
+    | `title` | Recommended | Human-readable name |
+    | `description` | Recommended | Shown in the content browser |
+    | `author` | Yes | Your ContentDB username |
+    | `release` | No — set by ContentDB | Do not set manually |
+  </Tab>
+  <Tab title="Games (game.conf)">
+    ```ini game.conf
+    title = My Game
+    description = A short description shown in the content tab.
+    author = yourcontentdbusername
+    ```
+
+    | Key | Required for ContentDB | Notes |
+    |---|---|---|
+    | `title` | Yes | Human-readable game name |
+    | `description` | Recommended | Shown in the content browser |
+    | `author` | Yes | Your ContentDB username |
+    | `release` | No — set by ContentDB | Do not set manually |
+  </Tab>
+  <Tab title="Texture packs (texture_pack.conf)">
+    ```ini texture_pack.conf
+    name = my_texture_pack
+    title = My Texture Pack
+    description = A short description shown in the content tab.
+    author = yourcontentdbusername
+    ```
+
+    | Key | Required for ContentDB | Notes |
+    |---|---|---|
+    | `name` | Yes | Must match the folder name |
+    | `title` | Recommended | Human-readable name |
+    | `description` | Recommended | Shown in the content browser |
+    | `author` | Yes | Your ContentDB username |
+    | `release` | No — set by ContentDB | Do not set manually |
+  </Tab>
+</Tabs>
+
+## The `author` field
+
+The `author` field in your `mod.conf`, `game.conf`, or `texture_pack.conf` must match your ContentDB username exactly. ContentDB uses this to link the package to your account during the review process.
+
+```ini
+author = yourcontentdbusername
+```
+
+<Warning>
+  If the `author` field does not match your ContentDB account name, the package submission may be rejected or require manual correction.
+</Warning>
+
+## The `release` field
+
+```ini
+release = 12345
+```
+
+<Warning>
+  Do not set the `release` field manually in any configuration file. It is an internal identifier assigned exclusively by ContentDB to track package versions. Setting it yourself will cause version tracking issues.
+</Warning>
+
+ContentDB updates this field automatically each time you publish a new release.
+
+## Screenshots
+
+A `screenshot.png` in your package directory is shown in the ContentDB listing and in the in-game content browser.
+
+**Recommendations:**
+
+- Aspect ratio: **3:2**
+- Minimum size: **300×200 pixels**
+- Show actual in-game content — avoid placeholder art
+- PNG format
+
+For mods, the screenshot is also shown in the mod manager within the main menu.
+
+## Publishing steps
+
+<Steps>
+  <Step title="Create a ContentDB account">
+    Register at [content.luanti.org](https://content.luanti.org) and verify your email address.
+  </Step>
+  <Step title="Prepare your package">
+    Ensure your `mod.conf`, `game.conf`, or `texture_pack.conf` includes `title`, `description`, and `author`. Add a `screenshot.png`.
+  </Step>
+  <Step title="Host your source code">
+    ContentDB requires packages to be hosted on a public Git repository (GitHub, GitLab, Codeberg, etc.).
+  </Step>
+  <Step title="Submit the package">
+    On ContentDB, click **+** to add a new package. Select the package type, enter the repository URL, and follow the submission form.
+  </Step>
+  <Step title="Wait for review">
+    New packages are reviewed by ContentDB maintainers. You will be notified when the package is approved or if changes are required.
+  </Step>
+  <Step title="Publish releases">
+    After approval, create releases from Git tags or branches. ContentDB will update the `release` field automatically in your config file.
+  </Step>
+</Steps>
+
+## Modpacks
+
+A modpack is a directory containing multiple mods with a `modpack.conf` file at the top level. Modpacks can also be published to ContentDB as a single package.
+
+```ini modpack.conf
+name = my_modpack
+title = My Modpack
+description = A collection of related mods.
+author = yourcontentdbusername
+```
+
+The same metadata rules apply: `author` must match your ContentDB username, and `release` must not be set manually.
+
+## Further reading
+
+<CardGroup cols={2}>
+  <Card title="game.conf reference" icon="file-lines" href="/games/game-conf">
+    All keys supported in game.conf, including author and release
+  </Card>
+  <Card title="Texture packs" icon="palette" href="/games/texture-packs">
+    Structure and configuration for texture pack packages
+  </Card>
+</CardGroup>

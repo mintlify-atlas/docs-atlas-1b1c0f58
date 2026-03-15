@@ -1,0 +1,215 @@
+---
+title: "World Format"
+description: "Structure of a Luanti world directory: auth.txt, env_meta.txt, map.sqlite, world.mt, and player files."
+---
+
+A Luanti world is stored in a single directory. The directory name is freeform but is typically used as the world's display name.
+
+## Directory layout
+
+```
+World/
+├── auth.txt          Authentication data (text format)
+├── auth.sqlite       Authentication data (SQLite, when auth_backend = sqlite3)
+├── env_meta.txt      Environment metadata (game time, time of day)
+├── ipban.txt         Banned IPs and usernames
+├── map_meta.txt      Map metadata (world seed)
+├── map.sqlite        Map block data
+├── players/          Player directory
+│   ├── player1       Player file
+│   └── Foo           Player file
+└── world.mt          World metadata
+```
+
+## auth.txt
+
+Stores player authentication data, one player per line:
+
+```
+<name>:<password_hash>:<privilege1,privilege2,...>
+```
+
+The password hash format since 0.4.13 is `#1#<salt>#<verifier>` using RFC 2945 SRP with SHA-256 and the 2048-bit RFC 5054 group. The name used in the verifier is lowercased.
+
+**Examples:**
+
+```
+# No password, interact + shout privileges
+celeron55::interact,shout
+
+# Modern SRP hash, shout only
+foo:#1#hPpy4O3IAn1hsNK00A6wNw#Kpu6rj7Mcs...EA:shout
+
+# No password, no privileges
+bar::
+```
+
+<Note>
+  When `auth_backend = sqlite3` in `world.mt`, the engine uses `auth.sqlite` instead. That database has `auth` and `user_privileges` tables.
+</Note>
+
+## env_meta.txt
+
+Simple key-value file storing global environment state:
+
+```
+game_time = 73471
+time_of_day = 19118
+EnvArgsEnd
+```
+
+- `game_time`: Total in-game seconds elapsed
+- `time_of_day`: Current time (0–24000), where 0 = midnight and 12000 = noon
+
+## map_meta.txt
+
+Stores the world seed and other map-level parameters:
+
+```
+seed = 7980462765762429666
+[end_of_params]
+```
+
+## map.sqlite
+
+SQLite3 database holding all map block data. Since 5.12.0 the schema is:
+
+```sql
+CREATE TABLE `blocks` (
+    `x` INTEGER, `y` INTEGER, `z` INTEGER,
+    `data` BLOB NOT NULL,
+    PRIMARY KEY (`x`, `z`, `y`)
+);
+```
+
+Pre-5.12.0 schema used a single `pos` integer key encoding all three coordinates:
+
+```sql
+CREATE TABLE `blocks` (`pos` INT NOT NULL PRIMARY KEY, `data` BLOB);
+```
+
+Each row's `data` field is a serialized MapBlock (binary, zlib-compressed before version 29, zstd-compressed since).
+
+### Position encoding (pre-5.12.0)
+
+```c
+pos = (z << 24) + (y << 12) + x;
+```
+
+Decoding:
+```c
+pos = pos + 0x800800800;
+x = (pos & 0xFFF) - 0x800;
+y = ((pos >> 12) & 0xFFF) - 0x800;
+z = ((pos >> 24) & 0xFFF) - 0x800;
+```
+
+## world.mt
+
+World metadata in key-value format:
+
+```
+gameid = mygame
+enable_damage = true
+creative_mode = false
+backend = sqlite3
+player_backend = sqlite3
+auth_backend = files
+mod_storage_backend = sqlite3
+server_announce = false
+load_mod_mymod = true
+world_name = My World
+```
+
+### Backend options
+
+| Setting | Values |
+|---------|--------|
+| `backend` | `sqlite3`, `leveldb`, `redis`, `postgresql`, `dummy` |
+| `player_backend` | `sqlite3`, `postgresql` |
+| `auth_backend` | `files`, `sqlite3`, `postgresql` |
+| `mod_storage_backend` | `sqlite3` |
+
+### PostgreSQL connection
+
+```
+pgsql_connection = host=127.0.0.1 port=5432 user=mt_user password=mt_password dbname=minetest
+pgsql_player_connection = host=127.0.0.1 port=5432 user=mt_user password=mt_password dbname=minetest
+```
+
+### Redis connection
+
+```
+redis_address = 127.0.0.1
+redis_hash = myworld
+redis_port = 6379
+redis_password = hunter2
+```
+
+### Mod loading
+
+`load_mod_<mod>` can be:
+- `false` — do not load
+- `true` — load from any location (may cause conflicts)
+- `mods/modpack/moddir` — relative path inside `mods/`, `share/`, or an absolute path from `LUANTI_MOD_PATH`
+
+## Player files
+
+Each file in the `players/` directory stores one player's persistent state. The filename is arbitrary.
+
+```
+hp = 11
+name = celeron55
+pitch = 39.77
+position = (-5231.97,15,1961.41)
+version = 1
+yaw = 101.37
+PlayerArgsEnd
+List main 32
+Item default:torch 13
+Item default:pick_steel 1 50112
+...
+Empty
+EndInventoryList
+List craft 9
+Empty
+...
+EndInventoryList
+EndInventory
+```
+
+<Warning>
+  Position is stored in **nodes × 10** (fixed-point), not in node units. Divide by 10 to get the node coordinate.
+</Warning>
+
+### Inventory serialization format
+
+Inventory lists are serialized line-by-line:
+
+```
+List <listname> <size>
+Item <itemstring>
+Item <itemstring> <count> <wear>
+Empty
+EndInventoryList
+EndInventory
+```
+
+Wear is stored as an integer 0–65535 (0 = unworn, 65535 = fully worn).
+
+## MapBlock serialization format
+
+Each MapBlock is a 16×16×16 region of nodes. The blob format (simplified):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `version` | u8 | Map format version (22–29+) |
+| `flags` | u8 | Bitmask: `is_underground`, `day_night_differs`, `generated` |
+| `lighting_complete` | u16 | Per-face lighting validity flags (added in v27) |
+| `timestamp` | u32 | Last-saved timestamp in game seconds |
+| `name_id_mapping` | variable | Content ID → node name mapping |
+| `content_width` | u8 | 1 or 2 bytes per node content ID |
+| `node data` | compressed | `param0[4096]`, `param1[4096]`, `param2[4096]` |
+| `node metadata` | compressed | Per-node key-value + inventory data |
+| `node timers` | variable | Active timers with position, timeout, elapsed |
+| `static objects` | variable | Entities and their serialized state |

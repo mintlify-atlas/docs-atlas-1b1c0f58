@@ -1,0 +1,366 @@
+---
+title: "Textures"
+description: "Texture formats, loading order, texture modifiers, animated textures, palettes, hardware coloring, and texture packs in Luanti."
+---
+
+## Supported formats
+
+Luanti accepts PNG (`.png`), JPEG (`.jpg`), and Targa (`.tga`) images. Textures are referenced by their full filename or with the extension stripped:
+
+```
+foomod_foothing.png
+foomod_foothing         -- same texture
+```
+
+Textures should be prefixed with the mod name to avoid conflicts: `modname_texturename.png`.
+
+Luanti uses nearest-neighbor upscaling by default to preserve the crisp look of pixel art. Bilinear/trilinear filtering is available as a user option but is suppressed for textures smaller than 192px.
+
+## Texture loading order
+
+Textures are resolved in this priority order (later entries override earlier ones):
+
+1. `$path_share/textures/base/pack` (lowest priority)
+2. Mod-provided textures (`textures/` directory)
+3. Game textures (`<game>/textures/`)
+4. `$path_share/textures/server`
+5. `override.txt` in the setting `texture_path`
+6. `override.txt` in `<game>/textures/`
+7. Client `texture_path` setting
+8. `override.txt` in client `texture_path` (highest priority)
+
+## Texture overlaying
+
+Textures are overlaid using `^`. Overlaying applies alpha blending (except when both pixels are semi-transparent):
+
+```
+default_dirt.png^default_grass_side.png
+```
+
+Textures can be grouped with `(` and `)` to control operator precedence:
+
+```
+cobble.png^(thing1.png^thing2.png)
+```
+
+## Texture modifiers
+
+Modifiers are applied client-side in sRGB colorspace (without gamma correction). They are appended after `^`.
+
+### Resize
+
+```
+default_sandstone.png^[resize:16x16
+```
+
+Resizes the texture to the given pixel dimensions.
+
+### Combine
+
+```
+[combine:<w>x<h>:<x1>,<y1>=<file1>:<x2>,<y2>=<file2>:...
+```
+
+Creates a canvas of size `w`×`h` and blits each texture at its given coordinate. Negative coordinates are allowed.
+
+```
+[combine:16x32:0,0=default_cobble.png:0,16=default_wood.png
+```
+
+### Colorize
+
+```
+[colorize:<color>:<ratio>
+```
+
+Blends the texture toward `<color>`. `<ratio>` is 0–255 (0 = original, 255 = solid color). If `ratio` is omitted, the color's alpha is used. Setting `ratio` to `"alpha"` multiplies the texture alpha by the color's alpha.
+
+```
+wool.png^[colorize:#FF0000:128
+```
+
+### HSL adjustment
+
+```
+[hsl:<hue>:<saturation>:<lightness>
+```
+
+Adjusts hue (−180 to +180 degrees), saturation (percentage), and lightness (−100 to +100). `saturation` and `lightness` are optional.
+
+```
+wool.png^[hsl:120:50:10
+```
+
+### Colorizehsl
+
+```
+[colorizehsl:<hue>:<saturation>:<lightness>
+```
+
+Converts to greyscale then tints with the specified hue, like "Colorize" in GIMP.
+
+### Opacity
+
+```
+default_sandstone.png^[opacity:127
+```
+
+`r` must be 0 (transparent) to 255 (opaque).
+
+### Invert
+
+```
+default_apple.png^[invert:rgb
+```
+
+Inverts the specified channels. Mode string may contain `r`, `g`, `b`, `a`.
+
+### Transforms
+
+```
+[transform<t>
+```
+
+Rotates and/or flips the texture. `<t>` is a number 0–7 or a name:
+
+| Value | Name | Effect |
+|-------|------|--------|
+| 0 | `I` | Identity (no change) |
+| 1 | `R90` | Rotate 90° CCW |
+| 2 | `R180` | Rotate 180° |
+| 3 | `R270` | Rotate 270° CCW |
+| 4 | `FX` | Flip X (horizontal mirror) |
+| 5 | `FXR90` | Flip X then rotate 90° |
+| 6 | `FY` | Flip Y (vertical mirror) |
+| 7 | `FYR90` | Flip Y then rotate 90° |
+
+```
+default_stone.png^[transformFXR90
+```
+
+### Crack animation
+
+```
+[crack:<n>:<p>
+[cracko:<n>:<p>
+[crack:<t>:<n>:<p>
+```
+
+Draws a digging crack animation frame. `n` = vertical frame count of the base texture, `p` = crack frame (0-indexed), `t` = crack tile grid size. `cracko` preserves transparent pixels.
+
+```
+default_cobble.png^[crack:10:1
+```
+
+### Vertical frame selection
+
+```
+[verticalframe:<t>:<n>
+```
+
+Crops to a single frame from a vertical animation strip. `t` = total frames, `n` = frame index.
+
+```
+default_torch_animated.png^[verticalframe:16:8
+```
+
+### Sheet
+
+```
+[sheet:<w>x<h>:<x>,<y>
+```
+
+Extracts tile `(x, y)` (0-indexed, in tiles) from a tilesheet of `w`×`h` tiles.
+
+### Fill
+
+```
+[fill:<w>x<h>:<x>,<y>:<color>
+```
+
+Creates a solid color rectangle. When overlaid, `<x>,<y>` positions it on the base texture.
+
+```
+[fill:16x16:#20F02080
+texture.png^[fill:8x8:4,4:red
+```
+
+### Lowpart
+
+```
+base.png^[lowpart:25:overlay.png
+```
+
+Blits the lower `<percent>`% of `overlay.png` onto `base.png`.
+
+### Multiply and Screen
+
+```
+[multiply:<color>    -- darkens (multiply blend)
+[screen:<color>      -- lightens (screen blend)
+```
+
+### Contrast
+
+```
+[contrast:<contrast>:<brightness>
+```
+
+`contrast` and `brightness` are −127 to +127.
+
+### Overlay and Hardlight
+
+```
+textureA.png^[overlay:textureB.png
+textureA.png^[hardlight:textureB.png
+```
+
+GIMP-equivalent blend modes. Hardlight is the same as Overlay with textures swapped.
+
+### Mask
+
+```
+[mask:<file>
+```
+
+Applies a binary AND mask to the base image.
+
+### Inventory cube
+
+```
+[inventorycube{<top>{<left>{<right>
+```
+
+Creates an isometric inventory cube from three side textures. Use `&` instead of `^` inside the textures:
+
+```
+[inventorycube{grass.png{dirt.png&grass_side.png{dirt.png&grass_side.png
+```
+
+### PNG embed
+
+```
+[png:<base64>
+```
+
+Embeds a base64-encoded PNG directly in the texture string. Suitable for dynamic or per-player images. Avoid for large images.
+
+```lua
+local encoded = core.encode_base64(core.encode_png(pixel_data))
+local texture = "[png:" .. encoded
+```
+
+## Animated textures
+
+Tile animations are defined in node tile definitions:
+
+<Tabs>
+  <Tab title="vertical_frames">
+    ```lua
+    tiles = {{
+        name = "default_torch_animated.png",
+        animation = {
+            type     = "vertical_frames",
+            aspect_w = 16,  -- frame width in pixels
+            aspect_h = 16,  -- frame height in pixels
+            length   = 3.0, -- full loop duration in seconds
+        },
+    }}
+    ```
+  </Tab>
+  <Tab title="sheet_2d">
+    ```lua
+    tiles = {{
+        name = "mymod_anim_sheet.png",
+        animation = {
+            type         = "sheet_2d",
+            frames_w     = 5,   -- columns
+            frames_h     = 3,   -- rows
+            frame_length = 0.5, -- seconds per frame
+        },
+    }}
+    ```
+  </Tab>
+</Tabs>
+
+## Palettes and hardware coloring
+
+Palettes allow a single node definition to represent many colors without separate textures.
+
+### Registering a palette node
+
+```lua
+core.register_node("mymod:wool", {
+    description = "Wool",
+    tiles = {"mymod_wool.png"},
+    paramtype2 = "color",   -- full 256-color palette
+    palette    = "mymod_wool_palette.png",
+})
+```
+
+### paramtype2 options for palettes
+
+| `paramtype2` | Palette pixels | Bits used |
+|-------------|----------------|----------|
+| `color` | 256 | All 8 bits of param2 |
+| `colorwallmounted` | 32 | Upper 5 bits |
+| `colorfacedir` | 8 | Upper 3 bits |
+| `color4dir` | 64 | Upper 6 bits |
+
+### Palette indexing
+
+Palettes are always stretched to exactly 256 virtual pixels. Reading is left-to-right, top-to-bottom. Example for a 16×16 palette:
+
+- Index 0 → top-left pixel
+- Index 4 → fifth pixel in the first row
+- Index 255 → bottom-right pixel
+
+### Using palettes with items
+
+```lua
+core.register_craftitem("mymod:wool_item", {
+    palette = "mymod_wool_palette.png",
+})
+-- Set color in metadata:
+stack:get_meta():set_int("palette_index", 42)
+```
+
+### Craft recipes with palette colors
+
+```lua
+core.register_craft({
+    output = core.itemstring_with_palette("mymod:wool", 3),
+    type = "shapeless",
+    recipe = {"mymod:wool", "dye:red"},
+})
+```
+
+## Soft texture overlays
+
+Use `overlay_tiles` to colorize only part of a texture while leaving other parts unaffected by hardware coloring:
+
+```lua
+core.register_node("default:dirt_with_grass", {
+    tiles = {
+        {name = "default_grass.png"},
+        {name = "default_dirt.png", color = "white"},  -- disable coloring
+    },
+    overlay_tiles = {
+        "", "",  -- no overlay on top/bottom
+        {name = "default_grass_side.png"},
+    },
+    color     = "green",
+    paramtype2 = "color",
+    palette   = "default_foilage.png",
+})
+```
+
+## Texture packs
+
+Texture packs override built-in and mod textures. A texture pack is a directory containing:
+
+- `texture_pack.conf` with `name` and optionally `title`, `description`
+- PNG/JPG/TGA files with the same names as the textures they replace
+- An optional `override.txt` that maps texture names to replacement files
+
+Place texture packs in `$path_user/texturepacks/`. The active texture pack is set in the main menu or via the `texture_path` setting.

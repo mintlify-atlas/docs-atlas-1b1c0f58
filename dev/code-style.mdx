@@ -1,0 +1,313 @@
+---
+title: "Code style guidelines"
+description: "C++ and Lua code style rules for Luanti engine development: naming conventions, formatting, includes, and comment style"
+---
+
+All code contributed to Luanti must follow these style guidelines. Consistent style makes the codebase easier to read, review, and maintain.
+
+<Note>
+  The authoritative references are the [C++ code style guidelines](https://docs.luanti.org/for-engine-devs/code-style-guidelines/) and the [Lua code style guidelines](https://docs.luanti.org/for-engine-devs/lua-code-style-guidelines/) on the Luanti documentation site. This page summarizes the most important rules.
+</Note>
+
+## C++ guidelines
+
+### Naming conventions
+
+<AccordionGroup>
+  <Accordion title="Classes and structs">
+    Use `PascalCase` for class and struct names:
+
+    ```cpp
+    class MapBlock;
+    struct NodeDefInfo;
+    ```
+  </Accordion>
+
+  <Accordion title="Functions and methods">
+    Use `camelCase` for function and method names:
+
+    ```cpp
+    void updateLight();
+    MapBlock *getBlockAtPos(v3s16 pos);
+    ```
+  </Accordion>
+
+  <Accordion title="Variables">
+    Use `snake_case` for local variables and parameters:
+
+    ```cpp
+    int block_count = 0;
+    v3s16 block_pos;
+    ```
+
+    Member variables use a `m_` prefix:
+
+    ```cpp
+    class MyClass {
+        int m_counter;
+        std::string m_name;
+    };
+    ```
+  </Accordion>
+
+  <Accordion title="Constants and enums">
+    Use `UPPER_SNAKE_CASE` for constants and enum values:
+
+    ```cpp
+    const int MAP_BLOCKSIZE = 16;
+
+    enum LightBank {
+        LIGHTBANK_DAY,
+        LIGHTBANK_NIGHT,
+    };
+    ```
+  </Accordion>
+
+  <Accordion title="Namespaces">
+    Use `lowercase` for namespace names:
+
+    ```cpp
+    namespace mapgen {
+    // ...
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Formatting
+
+Luanti uses tabs for indentation — never spaces.
+
+```cpp
+void exampleFunction(int param)
+{
+    if (param > 0) {
+        doSomething();
+    } else {
+        doSomethingElse();
+    }
+}
+```
+
+Key formatting rules:
+
+- Opening braces for functions go on a **new line**.
+- Opening braces for `if`, `for`, `while`, and other control flow go on the **same line**.
+- Always use braces even for single-statement bodies.
+- One space between a keyword and its parenthesis: `if (`, `for (`, `while (`.
+- No space between a function name and its parenthesis: `foo(`, not `foo (`.
+- Pointer and reference symbols attach to the type, not the variable name: `int *ptr`, `int &ref`.
+
+### Includes
+
+Order includes as follows, each group separated by a blank line:
+
+1. Corresponding header (for `.cpp` files)
+2. Luanti project headers
+3. Third-party library headers
+4. Standard library headers
+
+```cpp
+#include "mapblock.h"
+
+#include "map.h"
+#include "nodedef.h"
+
+#include <irrlicht.h>
+
+#include <string>
+#include <vector>
+```
+
+Use `#pragma once` instead of include guards in header files:
+
+```cpp
+#pragma once
+
+#include <string>
+
+class MyClass {
+    // ...
+};
+```
+
+### Comment style
+
+Use `//` for single-line and inline comments. Use `/* */` only for block comments that span multiple lines or are used to comment out code temporarily:
+
+```cpp
+// Calculate the light value for this node.
+int light = calculateLight(pos);
+
+/*
+ * This block handles the legacy serialization format
+ * for map format versions < 24.
+ */
+if (version < 24) {
+    // ...
+}
+```
+
+Document public API functions with a brief description before the declaration:
+
+```cpp
+// Returns the MapBlock at the given position, or nullptr if not loaded.
+MapBlock *getBlockAtPos(v3s16 pos);
+```
+
+### General C++ rules
+
+- Prefer `nullptr` over `NULL` or `0` for pointers.
+- Prefer range-based `for` loops over index loops where possible.
+- Use `const` wherever applicable — parameters, return types, and member functions.
+- Do not use `using namespace std;` in headers.
+- Avoid raw owning pointers; prefer smart pointers (`std::unique_ptr`, `std::shared_ptr`) for ownership.
+- Avoid C-style casts; use `static_cast`, `dynamic_cast`, etc.
+- Prefer `std::string` over `char *`.
+
+```cpp
+// Good
+for (const auto &block : blocks) {
+    process(block);
+}
+
+// Avoid
+for (int i = 0; i < blocks.size(); i++) {
+    process(blocks[i]);
+}
+```
+
+### Error handling
+
+Use exceptions for truly exceptional conditions. Use return values or output parameters for expected failure cases:
+
+```cpp
+// Expected failure: return bool or optional
+bool loadBlock(v3s16 pos, MapBlock &out);
+
+// Exceptional failure: throw
+void initializeDatabase(const std::string &path); // throws if path invalid
+```
+
+---
+
+## Lua guidelines
+
+### Naming conventions
+
+```lua
+-- Modules and namespaces: snake_case table names
+local my_module = {}
+
+-- Functions: snake_case
+local function update_player_hud(player, data)
+    -- ...
+end
+
+-- Local variables: snake_case
+local block_size = 16
+local player_name = player:get_player_name()
+
+-- Constants: UPPER_SNAKE_CASE
+local MAX_PLAYERS = 20
+
+-- API registrations: use the mod name prefix to avoid conflicts
+core.register_node("mymod:my_node", { ... })
+```
+
+### Formatting
+
+Luanti Lua code uses **tabs** for indentation.
+
+```lua
+local function process_nodes(pos_list)
+    for _, pos in ipairs(pos_list) do
+        local node = core.get_node(pos)
+        if node.name ~= "air" then
+            handle_node(pos, node)
+        end
+    end
+end
+```
+
+Key formatting rules:
+
+- Use tabs, not spaces.
+- Keep lines under 80 characters where practical.
+- Add a space after commas and around binary operators.
+- No space before colons in table definitions.
+
+### Local vs. global variables
+
+Always declare variables as `local` unless they must be global:
+
+```lua
+-- Good
+local my_value = 42
+
+-- Avoid — pollutes the global namespace
+my_value = 42
+```
+
+For mod APIs that other mods should access, expose a named table in the global namespace:
+
+```lua
+-- In init.lua
+mymod = {}
+
+function mymod.do_thing(param)
+    -- ...
+end
+```
+
+### Table style
+
+```lua
+-- Short tables on one line
+local pos = {x = 0, y = 0, z = 0}
+
+-- Longer tables on multiple lines with trailing commas
+core.register_node("mymod:stone", {
+    description = "My Stone",
+    tiles = {"mymod_stone.png"},
+    groups = {cracky = 3},
+})
+```
+
+### Handling nil
+
+Explicitly check for `nil` when a value may be absent:
+
+```lua
+local player = core.get_player_by_name(name)
+if not player then
+    return
+end
+```
+
+### Comments
+
+Use `--` for single-line comments and `--[[ ]]` for block comments:
+
+```lua
+-- Calculate total inventory weight
+local weight = 0
+
+--[[
+    This function iterates all items in the player's main inventory
+    and sums their weights as defined in item metadata.
+]]
+local function get_inventory_weight(player)
+    -- ...
+end
+```
+
+### Performance tips
+
+- Cache `core.*` API calls in locals at the top of hot loops:
+  ```lua
+  local get_node = core.get_node
+  local set_node = core.set_node
+  ```
+- Avoid creating tables inside tight loops.
+- Prefer `ipairs` over `pairs` for arrays (faster in LuaJIT).

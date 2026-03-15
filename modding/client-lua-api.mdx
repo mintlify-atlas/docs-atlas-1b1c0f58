@@ -1,0 +1,343 @@
+---
+title: "Client-Side Modding API"
+description: "Overview of the Luanti client-side Lua API (CSM): capabilities, restrictions, CSM restriction flags, callbacks, and class references."
+---
+
+Client-side mods (CSM) run on the Luanti client rather than on the server. They allow mods to interact with the local game session, HUD, and user interface without requiring server-side cooperation.
+
+<Warning>
+  The client-side API is currently unstable and may change without notice between versions.
+</Warning>
+
+## Enabling client-side mods
+
+Two conditions must be met:
+
+1. `minetest.conf` must contain `enable_client_modding = true`
+2. The mod must be listed in `$path_user/clientmods/mods.conf` as `load_mod_<modname> = true`
+
+## Mod directory structure
+
+```
+clientmods/
+└── mymod/
+    ├── mod.conf     -- name, description, depends
+    └── init.lua     -- entry point
+```
+
+`mod.conf` supports: `name`, `description`, `depends`, `optional_depends`.
+
+<Note>
+  Client mods **cannot** provide textures, sounds, or models on their own. Any media referenced must already be loaded from server-side mods.
+</Note>
+
+## CSM restriction flags
+
+Servers can restrict client mod capabilities via the `csm_restriction_flags` setting. Mods can check their own restrictions:
+
+```lua
+local restrictions = core.get_csm_restrictions()
+-- Returns {flag_name = true/false, ...}
+-- If a flag is true, that feature is RESTRICTED
+```
+
+| Flag | When restricted |
+|------|-----------------|
+| `load_client_mods` | Client mods cannot load at all |
+| `chat_messages` | Cannot intercept or send chat messages |
+| `read_itemdefs` | Cannot read item definitions |
+| `read_nodedefs` | Cannot read node definitions |
+| `lookup_nodes` | Cannot read map nodes |
+| `read_playerinfo` | `core.get_player_names()` returns nil |
+
+## Namespace
+
+All API functions are in the `core` namespace. The old `minetest` namespace is preserved as an alias for backward compatibility.
+
+## Callbacks
+
+Register callbacks at load time (inside `init.lua`):
+
+```lua
+-- Called every client environment step
+core.register_globalstep(function(dtime)
+    -- dtime: seconds since last step
+end)
+
+-- Called when mods have finished loading
+core.register_on_mods_loaded(function()
+end)
+
+-- Called before client shutdown
+core.register_on_shutdown(function()
+end)
+```
+
+### Chat callbacks
+
+```lua
+-- Intercept incoming chat messages
+core.register_on_receiving_chat_message(function(message)
+    -- Return true to suppress display
+end)
+
+-- Intercept outgoing chat messages
+core.register_on_sending_chat_message(function(message)
+    -- Return true to prevent sending to server
+end)
+```
+
+### Interaction callbacks
+
+```lua
+core.register_on_dignode(function(pos, node)
+    -- Called when local player digs a node
+    -- Return true to cancel the dig
+end)
+
+core.register_on_punchnode(function(pos, node)
+    -- Called when local player punches a node
+    -- Return true to cancel the punch
+end)
+
+core.register_on_placenode(function(pointed_thing, node)
+    -- Called when a node has been placed
+end)
+
+core.register_on_item_use(function(item, pointed_thing)
+    -- Called when the local player uses an item
+    -- Return true to suppress sending to server
+end)
+
+core.register_on_inventory_open(function(inventory)
+    -- Return true to prevent the inventory from opening
+end)
+
+core.register_on_formspec_input(function(formname, fields)
+    -- Called when a button is pressed in a formspec
+    -- Return true to stop further handlers
+end)
+```
+
+### Player state callbacks
+
+```lua
+core.register_on_hp_modification(function(hp)
+    -- Server modified player HP
+end)
+
+core.register_on_damage_taken(function(hp)
+    -- Local player took damage
+end)
+```
+
+## Chatcommands
+
+```lua
+core.register_chatcommand("mycommand", {
+    params = "<arg>",
+    description = "Does something",
+    func = function(param)
+        core.display_chat_message("You said: " .. param)
+        return true
+    end,
+})
+
+core.unregister_chatcommand("mycommand")
+```
+
+## Map access
+
+Map access may be restricted by `lookup_nodes` flag.
+
+```lua
+-- Get node (returns nil for unloaded/restricted areas)
+local node = core.get_node_or_nil(pos)
+-- {name = "default:stone", param1 = 0, param2 = 0}
+
+-- Light value
+local light = core.get_node_light(pos, nil)  -- nil = current time
+-- Returns 0-15 or nil
+
+-- Find nodes near a position
+local found_pos = core.find_node_near(pos, 10, {"default:water_source"})
+
+-- Find nodes in a volume
+local positions, counts = core.find_nodes_in_area(pos1, pos2, {"default:stone"})
+
+-- Raycast
+local ray = core.raycast(pos1, pos2, false, false)
+for pt in ray do
+    print(dump(pt))
+end
+
+-- Line of sight
+local clear, blocking_pos = core.line_of_sight(pos1, pos2)
+```
+
+## LocalPlayer
+
+`core.localplayer` is the interface to the local player object. Available after client initialization.
+
+```lua
+local lp = core.localplayer
+
+lp:get_pos()             -- current position
+lp:get_velocity()        -- speed vector
+lp:get_hp()              -- current HP
+lp:get_name()            -- player name
+lp:get_wielded_item()    -- current ItemStack
+lp:get_wield_index()     -- hotbar slot index
+
+lp:is_attached()
+lp:is_touching_ground()
+lp:is_in_liquid()
+lp:is_climbing()
+lp:get_breath()
+lp:get_armor_groups()
+lp:get_physics_override()
+lp:get_control()  -- {up, down, left, right, jump, aux1, sneak, dig, place, zoom}
+```
+
+### LocalPlayer HUD
+
+Client-side mods can also manage HUD elements through `core.localplayer`:
+
+```lua
+local id = core.localplayer:hud_add(definition)
+core.localplayer:hud_remove(id)
+core.localplayer:hud_change(id, stat, value)
+core.localplayer:hud_get(id)
+core.localplayer:hud_get_all()
+```
+
+See the [HUD Elements](/modding/hud) page for definition details.
+
+## Player communication
+
+```lua
+-- Send a chat message as if the player typed it
+core.send_chat_message("/time 6000")
+
+-- Shorthand for chat commands
+core.run_server_chatcommand("time", "6000")
+
+-- Display a message only locally (not sent to server)
+core.display_chat_message("This is a local message")
+
+-- Disconnect from server
+core.disconnect()
+```
+
+## Definitions
+
+Access server-provided definitions (may be restricted):
+
+```lua
+local ndef = core.get_node_def("default:stone")
+local idef = core.get_item_def("default:pick_steel")
+local privs = core.get_privilege_list()  -- {priv = true, ...}
+```
+
+## UI elements
+
+```lua
+-- Show a formspec
+core.show_formspec("mymod:myform", formspec_string)
+
+-- Minimap control
+local mm = core.ui.minimap
+if mm then
+    mm:show()
+    mm:set_mode(0)      -- 0-6 surface/radar modes
+    mm:set_shape(1)     -- 0=square, 1=round
+    mm:set_angle(45)    -- rotation in degrees
+end
+
+-- Camera
+local cam = core.camera
+cam:set_camera_mode(0)  -- 0=first, 1=third, 2=third front
+local fov = cam:get_fov()  -- {x, y, max, actual}
+```
+
+## Server info
+
+```lua
+local info = core.get_server_info()
+-- {
+--     address = "luanti.example.org",
+--     ip      = "203.0.113.156",
+--     port    = 30000,
+--     protocol_version = 30,
+-- }
+```
+
+## Mod storage
+
+```lua
+-- Must be called during mod load time
+local storage = core.get_mod_storage()
+
+storage:set_string("key", "value")
+local v = storage:get_string("key")
+```
+
+## Timing
+
+```lua
+core.after(2.5, function()
+    core.display_chat_message("2.5 seconds have passed")
+end)
+
+local us = core.get_us_time()    -- microseconds
+local tod = core.get_timeofday() -- 0.0 (midnight) to 1.0
+```
+
+## Utilities
+
+```lua
+core.get_current_modname()    -- current mod name
+core.get_modpath(modname)     -- path to mod directory
+core.get_language()           -- locale string, language code
+core.get_version()            -- {project, string, hash}
+
+-- Encoding
+core.sha1(data)               -- SHA-1 hex string
+core.encode_base64(str)
+core.decode_base64(str)
+core.rgba(r, g, b [, a])      -- returns "#RRGGBBAA"
+core.colorspec_to_colorstring(colorspec)
+
+-- JSON
+core.parse_json(str)
+core.write_json(table [, styled])
+
+-- Serialization
+core.serialize(table)         -- returns Lua-readable string
+core.deserialize(str)         -- returns table
+
+-- Compression
+core.compress(data, "deflate" or "zstd")
+core.decompress(data, "deflate" or "zstd")
+```
+
+## Mod channels
+
+Mod channels allow bi-directional messaging between server mods and client mods:
+
+```lua
+-- Join a channel
+core.mod_channel_join("mymod:mychannel")
+
+-- Receive messages
+core.register_on_modchannel_message(function(channel, sender, message)
+    if channel == "mymod:mychannel" then
+        -- sender is "" if from a server mod
+    end
+end)
+
+-- Listen for signals (join_ok, leave_ok, etc.)
+core.register_on_modchannel_signal(function(channel, signal)
+    -- signal: 0=join_ok, 1=join_failed, 2=leave_ok, 3=leave_failed, ...
+end)
+```

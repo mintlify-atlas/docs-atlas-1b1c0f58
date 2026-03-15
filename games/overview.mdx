@@ -1,0 +1,139 @@
+---
+title: "Game overview"
+description: "What a Luanti game is, how it differs from a mod, and how the game directory is structured"
+---
+
+A **game** in Luanti is a self-contained collection of mods and configuration that together define a complete play experience. When a player creates a new world, they select a game — that game's bundled mods are loaded automatically, and its configuration controls which map generators and settings are available.
+
+## Games vs mods
+
+The distinction is one of scope and packaging:
+
+| | Mod | Game |
+|---|---|---|
+| Installed from | `mods/` directory or ContentDB | `games/` directory or ContentDB |
+| Loaded when | Explicitly enabled per-world | Automatically when the world uses that game |
+| `game.conf` | No | Yes — required |
+| Bundles other mods | No (modpacks only) | Yes — ships its own `mods/` folder |
+| Shown in world creation | No | Yes |
+
+A game is not a "special mod" — it is a directory the engine treats differently. Mods *inside* a game's `mods/` folder are loaded first and are always active for worlds using that game.
+
+## Where games live
+
+Luanti looks for games in two locations:
+
+```text
+$path_share/games/<gameid>/
+$path_user/games/<gameid>/
+```
+
+The folder name (`<gameid>`) is the unique identifier for the game. It must not conflict with any other installed game.
+
+<Tip>
+  On a default Linux system build, `path_share` is `/usr/share/minetest` and `path_user` is `~/.minetest`. For a local `RUN_IN_PLACE=1` build both paths point to the build directory.
+</Tip>
+
+## Directory structure
+
+A minimal game directory looks like this:
+
+```text
+games/
+└── mygame/
+    ├── game.conf          # Required — title and settings
+    ├── minetest.conf      # Optional — default engine settings
+    ├── screenshot.png     # Optional — preview shown in the main menu
+    ├── settingtypes.txt   # Optional — game-specific settings
+    ├── menu/              # Optional — custom main menu images and music
+    │   ├── background.png
+    │   ├── header.png
+    │   ├── footer.png
+    │   ├── overlay.png
+    │   └── theme.ogg
+    ├── mods/              # Bundled mods
+    │   ├── mymod/
+    │   │   ├── mod.conf
+    │   │   └── init.lua
+    │   └── another_mod/
+    └── textures/          # Game-level texture overrides
+```
+
+### Key files and directories
+
+<AccordionGroup>
+  <Accordion title="game.conf">
+    The primary configuration file. Sets the human-readable title, restricts available map generators, controls disabled settings, and identifies the author for ContentDB. See [game.conf reference](/games/game-conf) for all keys.
+  </Accordion>
+
+  <Accordion title="minetest.conf">
+    Sets default engine settings when this game is running. Players can still override these in their own settings unless `disabled_settings` is used in `game.conf`.
+  </Accordion>
+
+  <Accordion title="screenshot.png / screenshot.jpg">
+    A preview image shown in the main menu game list. Recommended aspect ratio is 3:2 at a minimum of 300×200 pixels.
+  </Accordion>
+
+  <Accordion title="settingtypes.txt">
+    Declares game-specific settings in the same format as the engine's `builtin/settingtypes.txt`. These appear in the **Games** category of the advanced settings tab.
+  </Accordion>
+
+  <Accordion title="menu/">
+    Contains custom background, header, footer, and overlay images shown in the main menu, plus optional background music (`theme.ogg`). See [Menu images](/games/menu-images).
+  </Accordion>
+
+  <Accordion title="mods/">
+    All mods bundled with the game. These follow the standard mod directory layout. Mods here are always active for worlds running this game.
+  </Accordion>
+
+  <Accordion title="textures/">
+    Game-level textures that are loaded after mod textures. Useful for providing default art that individual mods can override.
+  </Accordion>
+</AccordionGroup>
+
+## How games are loaded
+
+<Steps>
+  <Step title="Engine finds the game directory">
+    When a player selects a game from the main menu (or a world references a `gameid`), the engine locates the corresponding directory under `games/`.
+  </Step>
+  <Step title="game.conf is parsed">
+    The engine reads `game.conf` to determine the title, default settings, allowed map generators, and load order hints (`first_mod`, `last_mod`).
+  </Step>
+  <Step title="Bundled mods are loaded">
+    All mods inside the game's `mods/` directory are loaded. The `first_mod` mod is loaded before all others; `last_mod` is loaded after all others.
+  </Step>
+  <Step title="World-level mods are loaded">
+    Any mods explicitly enabled for the world (from `mods/` or `worlds/<worldname>/worldmods/`) are loaded next.
+  </Step>
+  <Step title="Gameplay starts">
+    With all mods initialised, world generation and gameplay proceed using the game's configuration.
+  </Step>
+</Steps>
+
+## World-specific games
+
+A game can be embedded directly inside a world directory. If `<worldname>/game/` exists, no mods or games from any other location are loaded. Mods should be placed in `<worldname>/game/mods/`.
+
+This is useful for self-contained adventure worlds that should not be affected by the player's installed mods.
+
+<Note>
+  World-specific games take full precedence. No external mods or the user's normally installed games are loaded when a world-specific game is present.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="game.conf reference" icon="file-lines" href="/games/game-conf">
+    All configuration keys for `game.conf`
+  </Card>
+  <Card title="Menu images" icon="image" href="/games/menu-images">
+    Customise the main menu background, header, and music
+  </Card>
+  <Card title="Texture packs" icon="palette" href="/games/texture-packs">
+    Bundle or distribute custom textures with your game
+  </Card>
+  <Card title="Publishing to ContentDB" icon="upload" href="/games/content-db">
+    Share your game with the community
+  </Card>
+</CardGroup>

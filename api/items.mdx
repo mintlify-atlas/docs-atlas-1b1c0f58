@@ -1,0 +1,269 @@
+---
+title: "Item Definitions"
+description: "Item definition fields: item types, stack_max, groups, callbacks (on_use, on_secondary_use, on_place, on_drop); and tool capabilities: groupcaps, damage_groups, full_punch_interval."
+---
+
+## Overview
+
+Items are things players can hold, drop, and store in inventories. There are three kinds of items:
+
+| Type | Description |
+|------|-------------|
+| **Node** | Placeable item form of a voxel node. Registered with `core.register_node`. |
+| **Tool** | Has changeable wear; cannot stack beyond 1. Registered with `core.register_tool`. |
+| **Craftitem** | General-purpose item with no special properties. Registered with `core.register_craftitem`. |
+
+All three share the common item definition fields documented here. Node definitions additionally accept [node-specific fields](/api/nodes).
+
+## Common item definition fields
+
+<ParamField path="description" type="string" default='""'>
+  Human-readable description shown in inventory tooltips. Supports `\n` for newlines.
+</ParamField>
+
+<ParamField path="short_description" type="string">
+  Short description without newlines. Shown in certain contexts. Defaults to the first line of `description`.
+</ParamField>
+
+<ParamField path="groups" type="table">
+  Key-value group memberships. Values are integer ratings.
+
+  ```lua
+  groups = {flammable = 2, wood = 1}
+  ```
+</ParamField>
+
+<ParamField path="inventory_image" type="string | table">
+  Image displayed in the inventory GUI. Defaults to a 3D node render for nodes.
+</ParamField>
+
+<ParamField path="wield_image" type="string | table">
+  Image shown when the item is held. Defaults to `inventory_image`.
+</ParamField>
+
+<ParamField path="wield_scale" type="vector">
+  Scale for the item when wielded. Default: `{x=1, y=1, z=1}`.
+</ParamField>
+
+<ParamField path="palette" type="string">
+  Image file containing the color palette. The `palette_index` item metadata field selects the color.
+</ParamField>
+
+<ParamField path="color" type="ColorSpec" default="#ffffffff">
+  Base colorization applied to the item. The palette overrides this.
+</ParamField>
+
+<ParamField path="stack_max" type="number" default="99">
+  Maximum number of items in a single inventory stack. Tools are always limited to 1.
+</ParamField>
+
+<ParamField path="range" type="number" default="4.0">
+  Range for pointing at nodes and objects while holding this item.
+</ParamField>
+
+<ParamField path="liquids_pointable" type="boolean" default="false">
+  If true, this item can point to liquid nodes.
+</ParamField>
+
+<ParamField path="light_source" type="number" default="0">
+  Light level emitted when dropped as an item entity (0–14).
+</ParamField>
+
+<ParamField path="node_placement_prediction" type="string">
+  Node the client immediately places on the ground before the server confirms. Set `""` to disable.
+</ParamField>
+
+<ParamField path="node_dig_prediction" type="string" default="air">
+  Node the client immediately places after digging. Set `""` to disable.
+</ParamField>
+
+## Item callbacks
+
+<ParamField path="on_place" type="function(itemstack, placer, pointed_thing)">
+  Called when the place key is pressed with this item pointing at a node. Should place the item and return the leftover `ItemStack`, or `nil` to leave the inventory unchanged.
+
+  Default: `core.item_place`
+
+  ```lua
+  on_place = function(itemstack, placer, pointed_thing)
+      -- custom placement logic
+      return itemstack
+  end
+  ```
+</ParamField>
+
+<ParamField path="on_secondary_use" type="function(itemstack, user, pointed_thing)">
+  Called when the place key is pressed and not pointing at a node (pointing at nothing or an entity). Return `nil` or a replacement `ItemStack`.
+
+  Default: `core.item_secondary_use`
+</ParamField>
+
+<ParamField path="on_use" type="function(itemstack, user, pointed_thing)">
+  Called when the punch/dig key is pressed. Return `nil` or a replacement `ItemStack`.
+
+  <Warning>Defining `on_use` prevents normal punching/digging behavior on the client, as the interaction is forwarded to the server instead.</Warning>
+
+  Default: `nil`
+</ParamField>
+
+<ParamField path="on_drop" type="function(itemstack, dropper, pos)">
+  Called when a player drops the item from inventory. Must return the leftover `ItemStack` (or `nil` to leave the inventory unchanged).
+
+  Default: `core.item_drop`
+</ParamField>
+
+<ParamField path="on_pickup" type="function(itemstack, picker, pointed_thing, time_from_last_punch, ...)">
+  Called when a dropped item entity is punched by a player. Return the leftover `ItemStack` or `nil` to leave the dropped item unchanged.
+
+  Default: `core.item_pickup`
+</ParamField>
+
+<ParamField path="after_use" type="function(itemstack, user, node, digparams)">
+  Called after a tool is used to dig a node. Replaces default wear-out handling. Return the leftover `ItemStack` or `nil`.
+</ParamField>
+
+## Sound definition
+
+<ParamField path="sound" type="table">
+  Item sounds for various events.
+
+  <Expandable title="Sound fields">
+    <ResponseField name="breaks" type="SimpleSoundSpec">
+      Played when the tool breaks due to wear.
+    </ResponseField>
+    <ResponseField name="eat" type="SimpleSoundSpec">
+      Played when the item is eaten via `core.do_item_eat`.
+    </ResponseField>
+    <ResponseField name="punch_use" type="SimpleSoundSpec">
+      Played when the item is used (punch/dig key) pointing at something.
+    </ResponseField>
+    <ResponseField name="punch_use_air" type="SimpleSoundSpec">
+      Played when used pointing at nothing.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+## Tool capabilities
+
+Tool capabilities determine how quickly a tool digs nodes and how much damage it deals.
+
+<ParamField path="tool_capabilities" type="table">
+  Tool capabilities definition.
+
+  <Expandable title="tool_capabilities fields">
+    <ResponseField name="full_punch_interval" type="number" default="1.0">
+      Minimum time (in seconds) between full-strength punches. If the player punches faster than this, damage is reduced proportionally.
+    </ResponseField>
+    <ResponseField name="max_drop_level" type="number" default="0">
+      Limits the maximum level of `groupcaps` used. This caps the `maxlevel` for all group caps to this value.
+    </ResponseField>
+    <ResponseField name="groupcaps" type="table">
+      Digging capabilities per group. Keys are group names.
+
+      Each entry is `{times={...}, uses=N, maxlevel=N}`:
+      - `times`: List of dig times (seconds) for levels 1, 2, 3... of that group. Level 0 cannot be dug.
+      - `uses`: How many uses before the tool wears out. 0 = infinite.
+      - `maxlevel`: Maximum group level this tool can dig.
+    </ResponseField>
+    <ResponseField name="damage_groups" type="table">
+      Damage dealt to objects per armor group. `{fleshy=4}` deals 4 damage to entities with the `fleshy` armor group.
+    </ResponseField>
+    <ResponseField name="punch_attack_uses" type="number">
+      Uses per punch attack against players/entities. 0 = infinite. Defaults to a value derived from `groupcaps`.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+### Example tool definition
+
+```lua
+core.register_tool("mymod:pick_stone", {
+    description = "Stone Pickaxe",
+    inventory_image = "mymod_pick_stone.png",
+    tool_capabilities = {
+        full_punch_interval = 0.9,
+        max_drop_level = 0,
+        groupcaps = {
+            cracky = {times = {3.00, 1.50, 0.60}, uses = 20, maxlevel = 1},
+        },
+        damage_groups = {fleshy = 3},
+    },
+})
+```
+
+### Groupcaps interaction with nodes
+
+When a player digs a node, the engine looks for matching groups between the node's `groups` and the tool's `groupcaps`. The dig time is taken from the matching group's `times` table at the appropriate level.
+
+A node can only be dug if:
+1. Its group level is ≤ the tool's `maxlevel` for that group.
+2. The group level is ≥ 1 (level 0 is undiggable by that group).
+
+## Wear bar color
+
+<ParamField path="wear_color" type="table | ColorSpec">
+  Controls the color of the wear bar shown under a damaged tool.
+
+  ```lua
+  wear_color = {
+      blend = "linear",   -- "constant" or "linear"
+      color_stops = {
+          [0.0] = "#ff0000",  -- red when almost broken
+          [0.5] = "#ffff00",  -- yellow at half durability
+          [1.0] = "#00ff00",  -- green when new
+      }
+  }
+  ```
+
+  "Durability" is `1 - (wear / 65535)`. Blend `"linear"` interpolates between stops; `"constant"` uses each color up to the next stop.
+
+  Can also be a single `ColorSpec` for a fixed color.
+</ParamField>
+
+## ItemStack API
+
+An `ItemStack` represents a stack of items in memory.
+
+```lua
+local stack = ItemStack("mymod:stone 5")
+```
+
+<ResponseField name="is_empty()" type="boolean">
+  Returns true if the stack is empty.
+</ResponseField>
+<ResponseField name="get_name()" type="string">
+  Returns the item name (e.g. `"default:stone"`).
+</ResponseField>
+<ResponseField name="get_count()" type="number">
+  Returns the number of items.
+</ResponseField>
+<ResponseField name="set_count(count)" type="boolean">
+  Sets the item count. Returns whether the item was cleared.
+</ResponseField>
+<ResponseField name="get_wear()" type="number">
+  Returns wear value (0–65535; 0 for non-tools).
+</ResponseField>
+<ResponseField name="set_wear(wear)" type="boolean">
+  Sets the wear value.
+</ResponseField>
+<ResponseField name="get_meta()" type="ItemStackMetaRef">
+  Returns the item's metadata reference.
+</ResponseField>
+<ResponseField name="add_wear(amount)" type="void">
+  Increases wear by `amount` (valid range: 0–65536).
+</ResponseField>
+<ResponseField name="add_wear_by_uses(max_uses)" type="void">
+  Adds wear so the item breaks after `max_uses` total calls.
+</ResponseField>
+<ResponseField name="get_definition()" type="table">
+  Returns the item definition table.
+</ResponseField>
+<ResponseField name="get_tool_capabilities()" type="table">
+  Returns the item's tool capabilities, or the hand's if none defined.
+</ResponseField>
+<ResponseField name="to_string()" type="string">
+  Returns the itemstring representation.
+</ResponseField>
+<ResponseField name="take_item(n)" type="ItemStack">
+  Removes and returns up to `n` items from the stack.
+</ResponseField>

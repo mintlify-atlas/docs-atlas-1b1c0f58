@@ -1,0 +1,88 @@
+---
+title: "Docker server"
+description: "Run a Luanti dedicated server using the official Docker container image."
+---
+
+Luanti provides official server images hosted on the GitHub Container Registry.
+
+## Available image tags
+
+| Tag | Description |
+|-----|-------------|
+| `ghcr.io/luanti-org/luanti:latest` | Latest stable release (latest Git tag) |
+| `ghcr.io/luanti-org/luanti:master` | Latest build from the `master` branch |
+| `ghcr.io/luanti-org/luanti:<tag>` | A specific Git tag |
+
+See the [full list of available tags](https://github.com/luanti-org/luanti/pkgs/container/luanti) on the GitHub container registry.
+
+<Note>
+  Versions released before the project was renamed from Minetest are available at `ghcr.io/minetest/minetest` with the same tag scheme.
+</Note>
+
+## Quick start
+
+For a quick test, run the server directly without persistent storage:
+
+```shell
+docker run ghcr.io/luanti-org/luanti:master
+```
+
+## Production setup with volumes
+
+For a persistent production server, bind-mount host directories for world data and configuration:
+
+```shell
+docker create \
+  -v /home/minetest/data/:/var/lib/minetest/ \
+  -v /home/minetest/conf/:/etc/minetest/ \
+  ghcr.io/luanti-org/luanti:master
+```
+
+- World data is written to `/home/minetest/data/` on the host.
+- The server reads its configuration from `/home/minetest/conf/minetest.conf`.
+
+## Docker Compose
+
+For easier management, use Docker Compose:
+
+```yaml
+---
+version: "2"
+services:
+  minetest_server:
+    image: ghcr.io/luanti-org/luanti:master
+    restart: always
+    networks:
+      - default
+    volumes:
+      - /home/minetest/data/:/var/lib/minetest/
+      - /home/minetest/conf/:/etc/minetest/
+    ports:
+      - "30000:30000/udp"
+      - "127.0.0.1:30000:30000/tcp"
+```
+
+Start the server:
+
+```shell
+docker compose up -d
+```
+
+<Tip>
+  Pin to a specific version tag in production (e.g. `ghcr.io/luanti-org/luanti:5.10.0`) rather than `master` to avoid unexpected updates.
+</Tip>
+
+## Volume paths
+
+| Container path | Purpose |
+|----------------|---------|
+| `/var/lib/minetest/` | World data, mods, and games |
+| `/etc/minetest/` | Configuration directory (`minetest.conf`) |
+
+## Port mapping
+
+Luanti uses UDP port **30000** by default. The Compose example above also binds TCP port 30000 on localhost, which can be used for the server terminal (`--terminal`) if needed.
+
+<Warning>
+  Always read the [official Docker documentation](https://docs.docker.com) before deploying containers in a production environment.
+</Warning>

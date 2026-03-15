@@ -1,0 +1,150 @@
+---
+title: "Server configuration"
+description: "Configure a Luanti dedicated server using minetest.conf — server identity, networking, security, and gameplay settings."
+---
+
+Luanti reads its configuration from `minetest.conf`. The default location is `user/minetest.conf`; you can specify a custom path with `--config <path>`. The file is created with defaults on first run.
+
+All settings are commented out by default. Uncomment a line by removing the leading `#` and set the value after `=`.
+
+<Tip>
+  A fully annotated example configuration is distributed with the source as `minetest.conf.example`. It documents every available setting with its type, default value, and a description.
+</Tip>
+
+## Server identity
+
+These settings control how the server appears to players and in the public server list.
+
+```ini
+# Name displayed when players join and in the serverlist
+server_name = My Luanti Server
+
+# Short description shown in the serverlist
+server_description = A friendly voxel server
+
+# Public domain name (displayed in the serverlist)
+server_address = game.example.net
+
+# Homepage URL (displayed in the serverlist)
+server_url = https://game.example.net
+
+# Message of the day shown to connecting players
+motd = Welcome! Please read the rules at our website.
+```
+
+## Networking
+
+```ini
+# UDP port to listen on (default: 30000)
+port = 30000
+
+# Network interface to bind (blank = all interfaces)
+bind_address =
+
+# Enable IPv6 (ignored if bind_address is set)
+ipv6_server = true
+```
+
+<Note>
+  Clients connect over UDP. Make sure port `30000/udp` (or your chosen port) is open on your firewall.
+</Note>
+
+## Player limits and access
+
+```ini
+# Maximum simultaneous players (default: 15)
+max_users = 15
+
+# Admin player name — a client connecting with this name gets admin privileges
+name = admin
+
+# Default privileges granted to new players
+# See /privs in-game for the full list
+default_privs = interact, shout
+
+# Require a password to join
+default_password =
+
+# Prevent joining without a password
+disallow_empty_password = false
+```
+
+## Public server list
+
+```ini
+# Announce the server to the public serverlist (default: false)
+server_announce = false
+
+# Whether to send online player names (if false, only count is sent)
+server_announce_send_players = true
+
+# Serverlist URL
+serverlist_url = https://servers.luanti.org
+```
+
+<Warning>
+  Only set `server_announce = true` once your server is ready for public access. Anonymous players will be able to find and join it immediately.
+</Warning>
+
+## Gameplay settings
+
+```ini
+# Enable damage (health system)
+enable_damage = false
+
+# Enable creative mode for all players
+creative_mode = false
+
+# Fixed spawn position (leave blank for random spawn)
+static_spawnpoint =
+```
+
+## World and storage
+
+```ini
+# Path to the world directory
+# (can also be passed on the command line with --world)
+map-dir =
+
+# How often the map is saved to disk, in seconds
+server_map_save_interval = 5.3
+
+# How long before unused mapblocks are unloaded, in seconds
+server_unload_unused_data_timeout = 29
+```
+
+## Performance
+
+```ini
+# Server tick interval in seconds (lower bound)
+dedicated_server_step = 0.09
+```
+
+## Shutdown messages
+
+```ini
+# Message sent to all clients on shutdown
+kick_msg_shutdown = Server shutting down.
+
+# Message sent to all clients on crash
+kick_msg_crash = This server has experienced an internal error. You will now be disconnected.
+
+# Set to true if the server is configured to restart automatically after a crash
+askip_msg_crash_err = false
+```
+
+## Minimal example configuration
+
+Here is a minimal `minetest.conf` to get a named public server running:
+
+```ini
+server_name = My Luanti Server
+server_description = A test server
+port = 30000
+max_users = 20
+name = admin
+default_privs = interact, shout
+motd = Welcome!
+enable_damage = true
+server_announce = false
+```

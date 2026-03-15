@@ -1,0 +1,358 @@
+---
+title: "Players and Objects"
+description: "ObjectRef API: position, velocity, health, punch, remove; PlayerRef extensions: inventory, look direction, HUD, physics overrides, and player-specific methods."
+---
+
+## ObjectRef
+
+All moving things in the game (players and Lua entities) are accessed through an `ObjectRef`. This is a reference to a C++ `ServerActiveObject`.
+
+<Note>
+Store `ObjectRef` values only for the duration of a single callback. Holding references across server ticks is discouraged. Test validity with `object:is_valid()` if you must keep a reference.
+</Note>
+
+### Common methods
+
+<ResponseField name="is_valid()" type="boolean">
+  Returns whether the object is still valid (not removed or unloaded).
+</ResponseField>
+
+<ResponseField name="get_pos()" type="vector">
+  Returns position as `{x=num, y=num, z=num}`.
+</ResponseField>
+
+<ResponseField name="set_pos(pos)" type="void">
+  Sets the object's position. No-op if attached.
+</ResponseField>
+
+<ResponseField name="add_pos(pos)" type="void">
+  Changes position by adding to the current position. Preferred over `get_pos` + `set_pos` to avoid sync issues.
+</ResponseField>
+
+<ResponseField name="get_velocity()" type="vector">
+  Returns current velocity.
+</ResponseField>
+
+<ResponseField name="add_velocity(vel)" type="void">
+  Adds to the current velocity. Safer than `set_velocity` for players.
+</ResponseField>
+
+<ResponseField name="move_to(pos, continuous)" type="void">
+  Interpolated move for Lua entities. For players, equivalent to `set_pos`.
+</ResponseField>
+
+<ResponseField name="punch(puncher, time_from_last_punch, tool_capabilities, dir)" type="void">
+  Punches the object, triggering all normal punch consequences.
+</ResponseField>
+
+<ResponseField name="right_click(clicker)" type="void">
+  Simulates using the place/use key on the object.
+</ResponseField>
+
+<ResponseField name="get_hp()" type="number">
+  Returns current HP.
+</ResponseField>
+
+<ResponseField name="set_hp(hp, reason)" type="void">
+  Sets HP. Limited to 0–65535. `reason` is an optional `PlayerHPChangeReason` table.
+</ResponseField>
+
+<ResponseField name="get_inventory()" type="InvRef | nil">
+  Returns the inventory reference for players; nil for entities.
+</ResponseField>
+
+<ResponseField name="get_wielded_item()" type="ItemStack">
+  Returns a copy of the currently wielded item.
+</ResponseField>
+
+<ResponseField name="set_wielded_item(item)" type="boolean">
+  Replaces the wielded item. Returns true on success.
+</ResponseField>
+
+<ResponseField name="get_armor_groups()" type="table">
+  Returns `{groupname = rating, ...}` of all armor groups.
+</ResponseField>
+
+<ResponseField name="set_armor_groups(groups)" type="void">
+  Sets the full armor group table. Groups not present are removed.
+</ResponseField>
+
+<ResponseField name="set_animation(frame_range, frame_speed, frame_blend, frame_loop)" type="void">
+  Sets and starts the object's animation. Only works with `mesh` visual.
+</ResponseField>
+
+<ResponseField name="set_attach(parent, bone, position, rotation, forced_visible)" type="void">
+  Attaches this object to `parent`. Positions become relative to the parent.
+</ResponseField>
+
+<ResponseField name="set_detach()" type="void">
+  Detaches the object from its parent.
+</ResponseField>
+
+<ResponseField name="set_properties(object_property_table)" type="void">
+  Updates object properties.
+</ResponseField>
+
+<ResponseField name="get_properties()" type="table">
+  Returns all current object properties.
+</ResponseField>
+
+<ResponseField name="is_player()" type="boolean">
+  Returns true for players, false for entities.
+</ResponseField>
+
+<ResponseField name="get_guid()" type="string">
+  Returns a globally unique identifier. For players: the player name. For entities: a uniquely generated string.
+</ResponseField>
+
+### Lua entity-only methods
+
+<ResponseField name="remove()" type="void">
+  Removes the entity from the world. The `ObjectRef` becomes invalid immediately.
+</ResponseField>
+
+<ResponseField name="set_velocity(vel)" type="void">
+  Sets the velocity directly. Not available for players; use `add_velocity` instead.
+</ResponseField>
+
+<ResponseField name="set_acceleration(acc)" type="void">
+  Sets the acceleration vector.
+</ResponseField>
+
+<ResponseField name="get_acceleration()" type="vector">
+  Returns the current acceleration.
+</ResponseField>
+
+<ResponseField name="set_rotation(rot)" type="void">
+  Sets rotation in radians (right-handed Z-X-Y). `rot.x` = pitch, `rot.y` = yaw, `rot.z` = roll.
+</ResponseField>
+
+<ResponseField name="get_rotation()" type="vector">
+  Returns rotation in radians.
+</ResponseField>
+
+<ResponseField name="set_yaw(yaw)" type="void">
+  Sets yaw in radians. Also resets pitch and roll to 0.
+</ResponseField>
+
+<ResponseField name="get_luaentity()" type="table | nil">
+  Returns the entity's luaentity table, or nil for players.
+</ResponseField>
+
+## PlayerRef extensions
+
+All methods below are no-ops on non-player `ObjectRef`s.
+
+### Identity and state
+
+<ResponseField name="get_player_name()" type="string">
+  Returns the player's name, or `""` if not a player.
+</ResponseField>
+
+<ResponseField name="get_meta()" type="PlayerMetaRef">
+  Returns per-player persistent metadata (a `PlayerMetaRef` with all `MetaDataRef` methods).
+</ResponseField>
+
+### Look direction
+
+<ResponseField name="get_look_dir()" type="vector">
+  Returns the camera direction as a unit vector.
+</ResponseField>
+
+<ResponseField name="get_look_vertical()" type="number">
+  Returns pitch in radians. Range: `-pi/2` (up) to `pi/2` (down).
+</ResponseField>
+
+<ResponseField name="get_look_horizontal()" type="number">
+  Returns yaw in radians. Counter-clockwise from the +Z direction.
+</ResponseField>
+
+<ResponseField name="set_look_vertical(radians)" type="void">
+  Sets look pitch. Positive values look downward.
+</ResponseField>
+
+<ResponseField name="set_look_horizontal(radians)" type="void">
+  Sets look yaw.
+</ResponseField>
+
+### Breath and FOV
+
+<ResponseField name="get_breath()" type="number">
+  Returns the player's current breath value.
+</ResponseField>
+
+<ResponseField name="set_breath(value)" type="void">
+  Sets the player's breath. `0` = drowning, max = bubbles not shown.
+</ResponseField>
+
+<ResponseField name="set_fov(fov, is_multiplier, transition_time)" type="void">
+  Overrides the player's field of view. Set `fov = 0` to clear the override.
+</ResponseField>
+
+<ResponseField name="get_fov()" type="number, boolean, number">
+  Returns the server-sent FOV value, whether it is a multiplier, and the transition time.
+</ResponseField>
+
+### Inventory formspec
+
+<ResponseField name="set_inventory_formspec(formspec)" type="void">
+  Redefines the player's inventory formspec. Set `""` to disable the inventory.
+</ResponseField>
+
+<ResponseField name="get_inventory_formspec()" type="string">
+  Returns the current inventory formspec string.
+</ResponseField>
+
+### Physics overrides
+
+<ResponseField name="set_physics_override(override_table)" type="void">
+  Overrides physics attributes for the player.
+
+  <Expandable title="override_table fields">
+    | Field | Default | Description |
+    |-------|---------|-------------|
+    | `speed` | `1` | Multiplier to all movement speed and acceleration values |
+    | `speed_walk` | `1` | Walk speed multiplier |
+    | `speed_climb` | `1` | Climb speed multiplier |
+    | `speed_crouch` | `1` | Sneak speed multiplier |
+    | `speed_fast` | `1` | Fast mode speed multiplier |
+    | `jump` | `1` | Jump height multiplier |
+    | `gravity` | `1` | Gravity multiplier |
+    | `liquid_fluidity` | `1` | Liquid movement resistance multiplier |
+    | `liquid_sink` | `1` | Liquid sinking speed multiplier |
+    | `sneak` | `true` | Whether the player can sneak |
+    | `new_move` | `true` | Use new movement code |
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="get_physics_override()" type="table">
+  Returns the current physics override table.
+</ResponseField>
+
+### HUD management
+
+<ResponseField name="hud_add(hud_definition)" type="number">
+  Adds a HUD element. Returns the element ID on success.
+</ResponseField>
+
+<ResponseField name="hud_remove(id)" type="void">
+  Removes the HUD element with the given ID.
+</ResponseField>
+
+<ResponseField name="hud_change(id, stat, value)" type="void">
+  Changes a field of an existing HUD element. `stat` supports all keys from the HUD definition except `type`.
+</ResponseField>
+
+<ResponseField name="hud_get(id)" type="table">
+  Returns the HUD element definition for the given ID.
+</ResponseField>
+
+<ResponseField name="hud_get_all()" type="table">
+  Returns `{[id] = HUD definition, ...}` for all HUD elements.
+</ResponseField>
+
+<ResponseField name="hud_set_flags(flags)" type="void">
+  Sets HUD element visibility flags.
+
+  <Expandable title="Available flags">
+    | Flag | Description |
+    |------|-------------|
+    | `hotbar` | Show hotbar |
+    | `healthbar` | Show health bar |
+    | `crosshair` | Show crosshair |
+    | `wielditem` | Show wield item |
+    | `breathbar` | Show breath bar |
+    | `minimap` | Allow minimap |
+    | `minimap_radar` | Allow radar minimap (requires `minimap=true`) |
+    | `basic_debug` | Show basic debug info |
+    | `chat` | Allow chat display |
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="hud_set_hotbar_itemcount(count)" type="void">
+  Sets the number of visible items in the hotbar (1–32).
+</ResponseField>
+
+### Sky, lighting, and camera
+
+<ResponseField name="set_sky(sky_parameters)" type="void">
+  Sets sky parameters. Pass no arguments to reset to defaults.
+</ResponseField>
+
+<ResponseField name="set_sun(sun_parameters)" type="void">
+  Sets sun parameters (visibility, texture, scale).
+</ResponseField>
+
+<ResponseField name="set_moon(moon_parameters)" type="void">
+  Sets moon parameters.
+</ResponseField>
+
+<ResponseField name="set_stars(star_parameters)" type="void">
+  Sets star parameters (count, color, scale).
+</ResponseField>
+
+<ResponseField name="set_clouds(cloud_parameters)" type="void">
+  Sets cloud parameters (density, color, height, thickness, speed).
+</ResponseField>
+
+<ResponseField name="set_lighting(light_definition)" type="void">
+  Sets player lighting (saturation, shadows, bloom, volumetric light).
+</ResponseField>
+
+<ResponseField name="override_day_night_ratio(ratio)" type="void">
+  Overrides day-night ratio (0.0–1.0). Pass no arguments to disable override.
+</ResponseField>
+
+<ResponseField name="set_camera(params)" type="void">
+  Sets camera mode: `"any"` (default), `"first"`, `"third"`, or `"third_front"`.
+</ResponseField>
+
+### Player flags
+
+<ResponseField name="get_flags()" type="table">
+  Returns `{breathing=bool, drowning=bool, node_damage=bool}`.
+</ResponseField>
+
+<ResponseField name="set_flags(flags)" type="void">
+  Sets player flags. Absent fields are left unchanged.
+</ResponseField>
+
+<ResponseField name="respawn()" type="void">
+  Respawns the player using the same mechanism as the death screen.
+</ResponseField>
+
+### Control input
+
+<ResponseField name="get_player_control()" type="table">
+  Returns a table of currently pressed keys:
+
+  ```lua
+  {
+      up = bool, down = bool, left = bool, right = bool,
+      jump = bool, aux1 = bool, sneak = bool,
+      dig = bool, place = bool, zoom = bool,
+      movement_x = number,  -- range [-1, 1]
+      movement_y = number,  -- range [-1, 1]
+  }
+  ```
+</ResponseField>
+
+## Spawning entities
+
+```lua
+local obj = core.add_entity(pos, name, staticdata)
+-- Returns ObjectRef, or nil on failure.
+```
+
+<ParamField path="pos" type="vector" required>Position to spawn at.</ParamField>
+<ParamField path="name" type="string" required>Registered entity name, e.g. `"mymod:fireball"`.</ParamField>
+<ParamField path="staticdata" type="string">Optional static data string passed to `on_activate`.</ParamField>
+
+## Getting players
+
+```lua
+core.get_player_by_name(name)     -- returns ObjectRef or nil
+core.get_connected_players()      -- returns list of ObjectRefs
+core.is_player(obj)               -- returns boolean
+core.player_exists(name)          -- returns boolean (offline too)
+```

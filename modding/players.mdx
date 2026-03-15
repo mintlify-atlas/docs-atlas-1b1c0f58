@@ -1,0 +1,313 @@
+---
+title: "Players"
+description: "Player ObjectRef, join and leave callbacks, privileges, physics overrides, and player metadata."
+---
+
+Players are represented in the API as `ObjectRef` objects. They inherit all `ObjectRef` methods and add a large set of player-specific methods accessible through `player:method_name()`.
+
+## Player callbacks
+
+Register callbacks at load time to respond to player events:
+
+```lua
+-- Called when a player joins the server
+-- last_login is a Unix timestamp, or nil for new players
+core.register_on_joinplayer(function(player, last_login)
+    local name = player:get_player_name()
+    core.chat_send_player(name, "Welcome, " .. name .. "!")
+    -- Set up the player inventory formspec if needed
+    player:set_inventory_formspec(
+        "formspec_version[4]" ..
+        "size[8,9]" ..
+        "list[current_player;main;0,0;8,4;]"
+    )
+end)
+
+-- Called when a player leaves the server
+-- timed_out is true if the player disconnected due to timeout
+core.register_on_leaveplayer(function(player, timed_out)
+    local name = player:get_player_name()
+    core.log("action", name .. " left (timeout=" .. tostring(timed_out) .. ")")
+end)
+
+-- Called when a completely new player first enters the world
+core.register_on_newplayer(function(player)
+    -- Give starter items
+    local inv = player:get_inventory()
+    inv:add_item("main", ItemStack("default:torch 10"))
+end)
+
+-- Called when a player dies
+core.register_on_dieplayer(function(player, reason)
+    core.chat_send_all(player:get_player_name() .. " died.")
+end)
+
+-- Called when a player respawns (return true to override placement)
+core.register_on_respawnplayer(function(player)
+    -- returning true disables the default respawn placement
+end)
+
+-- Called before authentication (return a string to disconnect)
+core.register_on_prejoinplayer(function(name, ip)
+    if name == "banned_user" then
+        return "You are banned."
+    end
+end)
+```
+
+## ObjectRef methods (player-specific)
+
+### Identity and position
+
+```lua
+player:get_player_name()      -- Returns "singleplayer" etc.
+player:get_pos()              -- Returns {x=, y=, z=} (feet position)
+player:set_pos(pos)           -- Teleport player
+player:get_velocity()         -- Returns velocity vector
+player:add_velocity(vel)      -- Add to player velocity
+                              -- e.g. {x=0, y=6.5, z=0} = jump
+```
+
+### Look direction
+
+```lua
+player:get_look_dir()         -- Unit vector in look direction
+player:get_look_vertical()    -- Pitch in radians (-π/2 to +π/2)
+player:get_look_horizontal()  -- Yaw in radians (counter-clockwise from +Z)
+player:set_look_vertical(r)   -- Set pitch
+player:set_look_horizontal(r) -- Set yaw
+```
+
+### Health and breath
+
+```lua
+player:get_hp()          -- Current HP
+player:set_hp(hp, reason) -- Set HP; reason is an optional PlayerHPChangeReason table
+player:get_breath()      -- Current breath (0 = drowning)
+player:set_breath(value) -- Set breath
+```
+
+### Inventory
+
+```lua
+local inv = player:get_inventory()  -- Returns InvRef
+player:get_wielded_item()            -- Returns copy of wielded ItemStack
+player:set_wielded_item(stack)       -- Replace wielded item
+player:get_wield_list()              -- Name of the wield list ("main")
+player:get_wield_index()             -- Index of wielded item (1-indexed)
+```
+
+### Input state
+
+```lua
+local ctrl = player:get_player_control()
+-- ctrl is a table with boolean fields:
+-- up, down, left, right, jump, aux1, sneak, dig, place, zoom
+-- and float fields: movement_x, movement_y
+```
+
+### Metadata
+
+Persistent per-player key-value data:
+
+```lua
+local meta = player:get_meta()  -- Returns PlayerMetaRef (all MetaDataRef methods)
+meta:set_string("mymod:last_location", core.pos_to_string(player:get_pos()))
+meta:set_int("mymod:score", 100)
+local score = meta:get_int("mymod:score")
+```
+
+## Physics overrides
+
+Modify player movement physics:
+
+```lua
+player:set_physics_override({
+    speed         = 1.0,  -- multiplier on all speed/acceleration values
+    speed_walk    = 1.0,  -- walk speed multiplier
+    speed_climb   = 1.0,  -- climb speed multiplier
+    speed_crouch  = 1.0,  -- sneak speed multiplier
+    speed_fast    = 1.0,  -- fast mode speed multiplier
+    jump          = 1.0,  -- jump height multiplier
+    gravity       = 1.0,  -- gravity multiplier
+    sneak         = true, -- whether sneak is allowed
+})
+
+-- Read current overrides
+local overrides = player:get_physics_override()
+```
+
+## Privileges
+
+Privileges control what players are allowed to do. The engine defines core privileges; mods can add more.
+
+### Checking privileges
+
+```lua
+-- Check if a player has specific privileges
+local has_fly, missing = core.check_player_privs(player, {fly = true, fast = true})
+if not has_fly then
+    core.chat_send_player(player:get_player_name(),
+        "Missing privileges: " .. table.concat(missing, ", "))
+end
+
+-- Get all privileges a player has
+local privs = core.get_player_privs(player:get_player_name())
+if privs.interact then
+    -- player can interact
+end
+```
+
+### Granting and revoking privileges
+
+```lua
+-- Grant a privilege
+core.change_player_privs(player:get_player_name(), {fly = true})
+
+-- Revoke a privilege
+core.change_player_privs(player:get_player_name(), {fly = false})
+
+-- Set privileges directly (replaces ALL existing privileges)
+core.set_player_privs(player:get_player_name(), {interact = true, shout = true})
+```
+
+### Registering a custom privilege
+
+```lua
+core.register_privilege("mymod_admin", {
+    description = "Access to MyMod admin functions",
+    give_to_singleplayer = true,
+    give_to_admin = true,
+    on_grant  = function(name, granter_name) end,
+    on_revoke = function(name, revoker_name) end,
+})
+```
+
+### Built-in privileges
+
+| Privilege | Purpose |
+|-----------|---------|
+| `interact` | Place and dig nodes, attack entities |
+| `shout` | Send chat messages |
+| `fly` | Enable fly mode |
+| `fast` | Enable fast mode |
+| `noclip` | Fly through solid nodes |
+| `teleport` | Use `/teleport` command |
+| `bring` | Teleport other players |
+| `kick` | Kick players |
+| `ban` | Ban players |
+| `privs` | Grant/revoke privileges |
+| `settime` | Change time of day |
+| `give` | Give items to players |
+| `server` | Server control commands |
+| `debug` | Debug and profiling features |
+
+## HUD
+
+Players can have HUD elements added to their display:
+
+```lua
+-- Add a text HUD element
+local hud_id = player:hud_add({
+    type = "text",
+    position = {x = 0.5, y = 0.1},
+    text = "Score: 0",
+    number = 0xFFFFFF,  -- white
+    alignment = {x = 0, y = 0},
+    offset = {x = 0, y = 0},
+})
+
+-- Update the HUD element
+player:hud_change(hud_id, "text", "Score: 100")
+
+-- Remove the HUD element
+player:hud_remove(hud_id)
+
+-- Show/hide built-in HUD flags
+player:hud_set_flags({
+    hotbar    = true,
+    healthbar = true,
+    crosshair = true,
+    breathbar = true,
+    minimap   = true,
+})
+```
+
+## Chat
+
+```lua
+-- Send a message to one player
+core.chat_send_player(player:get_player_name(), "Hello!")
+
+-- Send a message to all players
+core.chat_send_all("Server announcement")
+
+-- Register a chat command
+core.register_chatcommand("hello", {
+    description = "Say hello to another player",
+    params = "<playername>",
+    privs = {shout = true},
+    func = function(name, param)
+        if param == "" then
+            return false, "Usage: /hello <playername>"
+        end
+        local target = core.get_player_by_name(param)
+        if not target then
+            return false, "Player '" .. param .. "' is not online."
+        end
+        core.chat_send_player(param, name .. " says hello!")
+        return true, "Sent hello to " .. param
+    end,
+})
+```
+
+## Getting players
+
+```lua
+-- Get a player object by name (returns nil if offline)
+local player = core.get_player_by_name("singleplayer")
+
+-- Iterate over all connected players
+for _, player in ipairs(core.get_connected_players()) do
+    local name = player:get_player_name()
+    -- ...
+end
+
+-- Check if an ObjectRef is a player
+if core.is_player(obj) then
+    -- ...
+end
+
+-- Check if a player account exists (online or offline)
+if core.player_exists("username") then
+    -- ...
+end
+```
+
+## Sky, lighting, and camera
+
+Players support per-player visual overrides:
+
+```lua
+-- Override the sky
+player:set_sky({
+    type = "plain",
+    base_color = "#87CEEB",
+    clouds = true,
+})
+
+-- Override day-night ratio (0=night, 1=day)
+player:override_day_night_ratio(0.8)
+
+-- Set camera mode
+player:set_camera({mode = "first"})  -- "any", "first", "third", "third_front"
+
+-- Modify lighting
+player:set_lighting({
+    saturation = 1.0,
+    shadows = {intensity = 0.3},
+})
+
+-- Override FOV
+player:set_fov(90, false, 0)  -- 90°, absolute, immediate
+```

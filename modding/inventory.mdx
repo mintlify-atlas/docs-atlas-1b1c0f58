@@ -1,0 +1,232 @@
+---
+title: "Inventory System"
+description: "InvRef, inventory lists, detached inventories, and inventory callbacks."
+---
+
+An inventory is a collection of named **lists**, each containing a fixed number of `ItemStack` slots. Inventories are attached to nodes (via node metadata), to players, or created as standalone **detached** inventories.
+
+## Getting an inventory
+
+```lua
+-- Node inventory (via metadata)
+local meta = core.get_meta(pos)
+local inv = meta:get_inventory()
+
+-- Player inventory
+local inv = player:get_inventory()
+
+-- Detached inventory (by name)
+local inv = core.get_inventory({type = "detached", name = "mymod:global_shop"})
+
+-- Generic lookup by location table
+local inv = core.get_inventory(location)
+-- location = {type="player", name="singleplayer"}
+-- location = {type="node",   pos={x=0,y=0,z=0}}
+-- location = {type="detached", name="myname"}
+```
+
+## InvRef methods
+
+An `InvRef` represents a reference to an inventory and provides the following methods:
+
+| Method | Description |
+|--------|-------------|
+| `is_empty(listname)` | `true` if the list has no items |
+| `get_size(listname)` | Number of slots in the list |
+| `set_size(listname, size)` | Set (or create) a list with `size` slots; `size=0` deletes |
+| `get_width(listname)` | Width used for display layout |
+| `set_width(listname, width)` | Set the display width |
+| `get_stack(listname, i)` | Get a copy of the `ItemStack` at slot `i` (1-indexed) |
+| `set_stack(listname, i, stack)` | Set slot `i` to `stack` |
+| `get_list(listname)` | Returns the full list as a table of `ItemStack`s |
+| `set_list(listname, list)` | Replace all stacks (size unchanged) |
+| `get_lists()` | Returns all lists as `{listname = {ItemStack,...}}` |
+| `set_lists(lists)` | Set multiple lists at once |
+| `add_item(listname, stack)` | Add item to first available slot; returns leftover |
+| `room_for_item(listname, stack)` | `true` if stack fits anywhere in the list |
+| `contains_item(listname, stack)` | `true` if stack can be fully taken from the list |
+| `remove_item(listname, stack)` | Take items matching stack; returns what was actually removed |
+| `get_location()` | Returns the inventory's location table |
+
+### Working with inventory lists
+
+```lua
+-- Set up a chest inventory on construction
+core.register_node("mymod:chest", {
+    description = "Chest",
+    tiles = {"mymod_chest.png"},
+    groups = {choppy = 2},
+
+    on_construct = function(pos)
+        local meta = core.get_meta(pos)
+        local inv = meta:get_inventory()
+        inv:set_size("main", 8 * 4)  -- 8 columns × 4 rows
+        meta:set_string("formspec",
+            "formspec_version[4]" ..
+            "size[8,9]" ..
+            "list[context;main;0,0;8,4;]" ..
+            "list[current_player;main;0,5;8,4;]"
+        )
+        meta:set_string("infotext", "Chest")
+    end,
+})
+
+-- Adding and removing items programmatically
+local inv = core.get_meta(pos):get_inventory()
+local leftover = inv:add_item("main", ItemStack("default:stone 10"))
+if not leftover:is_empty() then
+    core.log("warning", "Inventory full, " .. leftover:to_string() .. " could not be added")
+end
+
+-- Check before adding
+if inv:room_for_item("main", ItemStack("default:stone 5")) then
+    inv:add_item("main", ItemStack("default:stone 5"))
+end
+
+-- Read all items in a list
+local list = inv:get_list("main")
+for i, stack in ipairs(list) do
+    if not stack:is_empty() then
+        print(i, stack:get_name(), stack:get_count())
+    end
+end
+```
+
+## Inventory callbacks
+
+Node metadata inventories accept these callbacks in the node definition:
+
+```lua
+core.register_node("mymod:locked_chest", {
+    -- ...
+
+    -- Return how many items the player is allowed to move
+    allow_metadata_inventory_move = function(pos, from_list, from_index,
+                                              to_list, to_index, count, player)
+        -- Allow full movement
+        return count
+    end,
+
+    -- Return how many items the player is allowed to put in
+    allow_metadata_inventory_put = function(pos, listname, index, stack, player)
+        -- Block putting items if player is not the owner
+        local meta = core.get_meta(pos)
+        if meta:get_string("owner") == player:get_player_name() then
+            return stack:get_count()  -- allow all
+        end
+        return 0  -- deny
+    end,
+
+    -- Return how many items the player is allowed to take out
+    allow_metadata_inventory_take = function(pos, listname, index, stack, player)
+        return stack:get_count()  -- allow all
+    end,
+
+    -- Called AFTER move has happened
+    on_metadata_inventory_move = function(pos, from_list, from_index,
+                                           to_list, to_index, count, player)
+        core.log("action", player:get_player_name() .. " moved items in chest")
+    end,
+
+    on_metadata_inventory_put  = function(pos, listname, index, stack, player) end,
+    on_metadata_inventory_take = function(pos, listname, index, stack, player) end,
+})
+```
+
+## Player inventories
+
+Players have several built-in inventory lists:
+
+| List name | Contents |
+|-----------|----------|
+| `main` | Main hotbar + inventory (default 32 slots) |
+| `craft` | Crafting grid slots |
+| `craftpreview` | Crafting output preview (read-only) |
+| `hand` | Overrides for the empty hand's tool capabilities |
+
+```lua
+core.register_on_joinplayer(function(player)
+    local inv = player:get_inventory()
+
+    -- Give a new player 1 torch
+    if inv:is_empty("main") then
+        inv:add_item("main", ItemStack("default:torch 10"))
+    end
+end)
+
+-- Monitoring player inventory changes
+core.register_on_player_inventory_action(function(player, action, inventory, info)
+    -- action: "move", "put", "take"
+    if action == "take" then
+        core.log("action", player:get_player_name() .. " took " .. info.stack:to_string())
+    end
+end)
+
+-- Controlling player inventory changes
+core.register_allow_player_inventory_action(function(player, action, inventory, info)
+    -- Return how many items to allow
+    if action == "put" then
+        return info.stack:get_count()  -- allow all
+    end
+    return info.count  -- default for move/take
+end)
+```
+
+## Detached inventories
+
+Detached inventories are not attached to any node or player. They persist only as long as the server is running (they are not saved automatically).
+
+```lua
+-- Create a detached inventory
+local inv = core.create_detached_inventory("mymod:global_bank", {
+    allow_move = function(inv, from_list, from_index, to_list, to_index, count, player)
+        return count  -- allow all moves
+    end,
+
+    allow_put = function(inv, listname, index, stack, player)
+        return stack:get_count()
+    end,
+
+    allow_take = function(inv, listname, index, stack, player)
+        return stack:get_count()
+    end,
+
+    on_move = function(inv, from_list, from_index, to_list, to_index, count, player) end,
+    on_put  = function(inv, listname, index, stack, player) end,
+    on_take = function(inv, listname, index, stack, player) end,
+}, "player_that_owns_this")  -- optional: owner player name
+
+-- Set it up
+inv:set_size("main", 8)
+
+-- Open the detached inventory for a player
+core.show_formspec(player:get_player_name(), "mymod:bank_formspec",
+    "formspec_version[4]" ..
+    "size[8,5]" ..
+    "list[detached:mymod:global_bank;main;0,0;8,1;]" ..
+    "list[current_player;main;0,1.5;8,4;]"
+)
+
+-- Remove a detached inventory
+core.remove_detached_inventory("mymod:global_bank")
+```
+
+<Warning>
+Detached inventories are not persisted to disk. If you need them to survive server restarts, serialize their contents with `core.get_mod_storage()` and restore them on load.
+</Warning>
+
+## ItemStack format
+
+Inventory slots contain `ItemStack` objects. You can construct them from itemstrings:
+
+```lua
+local stack = ItemStack("default:stone 10")
+local stack = ItemStack("default:pick_stone 1 21323")  -- stone pick, worn 1/3
+
+-- Useful methods
+stack:get_name()      -- "default:stone"
+stack:get_count()     -- 10
+stack:is_empty()      -- false
+stack:to_string()     -- "default:stone 10"
+stack:get_definition()  -- the item definition table
+```

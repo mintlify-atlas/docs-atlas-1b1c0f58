@@ -1,0 +1,141 @@
+---
+title: "Contributing to Luanti"
+description: "How to contribute code, report issues, request features, and connect with the Luanti development community"
+---
+
+Luanti welcomes contributions from the community. This page covers everything you need to know to get started as a contributor — from opening your first issue to getting a pull request merged.
+
+<CardGroup cols={2}>
+  <Card title="Report an issue" icon="bug" href="https://github.com/luanti-org/luanti/issues/new">
+    File a bug report on GitHub with logs, screenshots, and reproduction steps
+  </Card>
+  <Card title="Browse open issues" icon="list" href="https://github.com/luanti-org/luanti/issues">
+    Find bugs and feature requests to work on
+  </Card>
+  <Card title="Open a pull request" icon="code-pull-request" href="https://github.com/luanti-org/luanti/pull/new/master">
+    Submit your code changes for review by core developers
+  </Card>
+  <Card title="Join IRC" icon="comments" href="https://docs.luanti.org/about/irc/">
+    Ask questions in real time on #luanti-dev on Libera.Chat
+  </Card>
+</CardGroup>
+
+## Contributing code
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    Fork the [luanti-org/luanti](https://github.com/luanti-org/luanti) repository on GitHub, then clone your fork locally:
+
+    ```bash
+    git clone https://github.com/YOUR_USERNAME/luanti.git
+    cd luanti
+    ```
+  </Step>
+
+  <Step title="Discuss your change first">
+    Before writing code, consider opening an [issue on GitHub](https://github.com/luanti-org/luanti/issues) to discuss your intended contribution with core developers.
+
+    <Warning>
+      Any pull request that is not a bug fix and is not covered by the roadmap will be closed within a month unless it receives a concept approval from a core developer. Open an issue before doing the work to avoid disappointment.
+    </Warning>
+
+    You can also ask in the [#luanti-dev IRC channel](https://docs.luanti.org/about/irc/) for feedback before investing significant time.
+  </Step>
+
+  <Step title="Write your code">
+    - Follow the [C/C++ code style guidelines](/dev/code-style) and [Lua code style guidelines](/dev/code-style#lua-guidelines).
+    - Refer to the [Lua API](https://github.com/luanti-org/luanti/blob/master/doc/lua_api.md) and [Luanti documentation](https://docs.luanti.org/).
+    - Test that your changes work as expected.
+    - Document any changes you make to the Lua API.
+
+    <Note>
+      Do not run `updatepo.sh`, update `luanti.po{,t}`, `minetest.conf.example`, or `settings_translation_file.cpp` manually — these are updated before each release.
+    </Note>
+  </Step>
+
+  <Step title="Commit your changes">
+    Commit to a new branch (never `master`), one logical change per branch:
+
+    ```bash
+    git checkout -b my-feature-branch
+    git add .
+    git commit -m "Add feature: short descriptive summary"
+    git push origin my-feature-branch
+    ```
+
+    **Commit message guidelines:**
+    - Use the present tense (`Add feature`, not `Added feature`).
+    - First line: capital letter, compact summary, under 70 characters, no trailing full stop.
+    - Second line: blank.
+    - Remaining lines: detailed description, one point per line.
+  </Step>
+
+  <Step title="Open a pull request">
+    Open the [pull request form](https://github.com/luanti-org/luanti/pull/new/master), add a description of your changes, and fill out the pull request template.
+  </Step>
+</Steps>
+
+## Pull request merge criteria
+
+A pull request is considered merge-ready when all of the following are true:
+
+1. It follows the project [roadmap](https://github.com/luanti-org/luanti/blob/master/doc/direction.md) and fits the overall picture of the project.
+2. It works correctly.
+3. It follows the [C/C++](https://docs.luanti.org/for-engine-devs/code-style-guidelines/) or [Lua](https://docs.luanti.org/for-engine-devs/lua-code-style-guidelines/) code style guidelines.
+4. Its interfaces are well-designed.
+5. It uses protocols and formats that include required compatibility.
+
+Two core developers must +1 the pull request before it is merged. Merges use rebase, not merge commits, to maintain linear history.
+
+## Reporting issues
+
+<Steps>
+  <Step title="Search for existing reports">
+    Do a quick search on [GitHub Issues](https://github.com/luanti-org/luanti/issues) to check if the issue has already been reported.
+  </Step>
+
+  <Step title="Confirm it's an engine issue">
+    Is the issue with the Luanti *engine* itself? If it is a mod or game issue, report it to that content's author instead.
+  </Step>
+
+  <Step title="Open an issue">
+    [Open a new issue](https://github.com/luanti-org/luanti/issues/new) and include:
+    - Error logs from the bottom of `debug.txt`.
+    - Screenshots if relevant.
+    - What you tried and whether it helped.
+    - Your Luanti version and installed content (games, mods, texture packs).
+    - Your platform (e.g. Ubuntu 22.04 x64, Windows 11).
+  </Step>
+</Steps>
+
+<Info>
+  After reporting, aim to respond to follow-up questions promptly. Issues with no author response after 1 month may be closed.
+</Info>
+
+## Feature requests
+
+Feature requests are welcome. Before opening one, check that your idea aligns with [the roadmap](https://github.com/luanti-org/luanti/blob/master/doc/direction.md) and fits the overall project direction. Provide a clear explanation with as much detail as possible.
+
+## Translations
+
+Luanti's core UI is translated via [Weblate](https://hosted.weblate.org/projects/minetest/minetest/). Browse the project page for a list of supported languages and translation status.
+
+The `builtin` component (server messages, chat commands, privilege descriptions) is translated separately by editing `.tr` text files. See the [Translation documentation](https://docs.luanti.org/for-creators/translation/) for details.
+
+## Community channels
+
+| Channel | Purpose |
+|---|---|
+| [GitHub Issues](https://github.com/luanti-org/luanti/issues) | Bug reports, feature requests |
+| [GitHub Discussions](https://github.com/luanti-org/luanti/discussions) | General discussion |
+| [#luanti-dev IRC](https://docs.luanti.org/about/irc/) | Engine development questions (real-time) |
+| [Forum](https://forum.luanti.org/) | Community, mods, games |
+| [ContentDB](https://content.luanti.org/) | Browse and publish mods and games |
+
+<Tip>
+  Knowledge about engine internals is often not yet written down. Joining `#luanti-dev` on Libera.Chat and asking experienced contributors is frequently the fastest way to get answers.
+</Tip>
+
+## Donations
+
+To support Luanti development financially, see the donation options on the [Luanti website](https://www.luanti.org/development/#donate).

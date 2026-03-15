@@ -1,122 +1,146 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Luanti",
+  "theme": "maple",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#d3b656",
+    "light": "#518537",
+    "dark": "#f0f0f0"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "/favicon.png",
+  "logo": {
+    "light": "https://media.brand.dev/ed5eb937-ecc4-442b-b9b0-91351e6aa955.png",
+    "dark": "https://media.brand.dev/cbdf0052-ab3e-4a2d-9621-d73f865a9553.jpg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/luanti-org/luanti"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/luanti-org/luanti"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Getting Started",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Introduction",
+            "pages": ["introduction", "getting-started/installation", "getting-started/quickstart"]
+          },
+          {
+            "group": "Compiling from Source",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "compiling/overview",
+              "compiling/linux",
+              "compiling/windows",
+              "compiling/macos"
             ]
           },
           {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
-          },
-          {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
+            "group": "Running a Server",
+            "pages": ["server/setup", "server/docker", "server/configuration"]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Modding Guide",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Mod Basics",
             "pages": [
-              "api-reference/introduction"
+              "modding/introduction",
+              "modding/mod-structure",
+              "modding/first-mod"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Core Concepts",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "modding/nodes",
+              "modding/items-tools",
+              "modding/crafting",
+              "modding/inventory",
+              "modding/players"
             ]
+          },
+          {
+            "group": "World & Map",
+            "pages": [
+              "modding/mapgen",
+              "modding/world-format",
+              "modding/voxel-manipulation"
+            ]
+          },
+          {
+            "group": "Media & UI",
+            "pages": [
+              "modding/textures",
+              "modding/formspec",
+              "modding/hud",
+              "modding/sounds"
+            ]
+          },
+          {
+            "group": "Client-Side Mods",
+            "pages": ["modding/client-lua-api"]
+          }
+        ]
+      },
+      {
+        "tab": "Game Creation",
+        "groups": [
+          {
+            "group": "Creating a Game",
+            "pages": ["games/overview", "games/game-conf", "games/menu-images"]
+          },
+          {
+            "group": "Content",
+            "pages": ["games/texture-packs", "games/content-db"]
+          }
+        ]
+      },
+      {
+        "tab": "Lua API Reference",
+        "groups": [
+          {
+            "group": "Engine API",
+            "pages": [
+              "api/overview",
+              "api/registration",
+              "api/nodes",
+              "api/items",
+              "api/players-objects",
+              "api/environment",
+              "api/mapgen-api",
+              "api/formspec-api",
+              "api/hud-api",
+              "api/utility"
+            ]
+          },
+          {
+            "group": "Menu API",
+            "pages": ["api/menu-lua-api"]
+          }
+        ]
+      },
+      {
+        "tab": "Engine Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": ["dev/overview", "dev/code-style", "dev/android", "dev/profiling"]
+          },
+          {
+            "group": "Internals",
+            "pages": ["dev/protocol", "dev/world-format-internals"]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

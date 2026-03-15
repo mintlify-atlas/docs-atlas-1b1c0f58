@@ -1,0 +1,394 @@
+---
+title: "Formspec"
+description: "Formspec language reference: version tags, containers, elements (list, button, field, image, etc.), callbacks, and styling."
+---
+
+A formspec is a string that defines an interactive UI panel. Formspecs are shown to players via `core.show_formspec(player, formname, formspec)` or `node:on_rightclick`. Fields are received in `on_receive_fields` callbacks.
+
+## Version tag
+
+Always begin with a version tag to access modern features. The version must appear before the `size[]` element:
+
+```
+formspec_version[4]
+size[8,6]
+```
+
+### Version history
+
+| Version | Luanti | Notable additions |
+|---------|--------|-------------------|
+| 1 | pre-5.1 | Original formspec |
+| 2 | 5.1.0 | Real coordinates, `background9[]` |
+| 3 | 5.2.0 | Z-ordered drawing, `scroll_container[]` |
+| 4 | 5.4.0 | Dropdown index events |
+| 5 | 5.5.0 | `padding[]` element |
+| 6 | 5.6.0 | Nine-slice images, `animated_image[]` |
+| 7 | 5.8.0 | Button `focused` style state |
+| 8 | 5.10.0 | `scroll_container[]` content padding |
+| 9 | 5.12.0 | `allow_close[]`, area labels |
+| 10 | 5.13.0 | `model[]` floating-point frames |
+
+## Layout elements
+
+### size
+
+```
+size[<W>,<H>]
+size[<W>,<H>,<fixed_size>]
+```
+
+Defines the formspec size in inventory slot units. `fixed_size = true` prevents the window from being resized.
+
+### position and anchor
+
+```
+position[0.5,0.5]   -- center of screen (default)
+anchor[0.5,0.5]     -- center of formspec (default)
+```
+
+Both use 0.0–1.0 as the range across the screen or formspec respectively.
+
+### padding
+
+```
+padding[0.05,0.05]
+```
+
+Minimum space between the formspec and screen edges. Negative values allow the formspec to extend off screen.
+
+### container
+
+```
+container[<X>,<Y>]
+  ... elements ...
+container_end[]
+```
+
+Shifts all contained elements by `(X, Y)`. Containers can be nested.
+
+### scroll_container
+
+```
+scroll_container[<X>,<Y>;<W>,<H>;<scrollbar_name>;<orientation>;<scroll_factor>;<content_padding>]
+  ... elements ...
+scroll_container_end[]
+```
+
+Creates a clipped, scrollable region. `orientation` is `vertical` or `horizontal`. Pair with a `scrollbar[]` element using `scrollbar_name`.
+
+### allow_close
+
+```
+allow_close[false]
+```
+
+When `false`, the Escape key and similar actions will not close the formspec. The form can still be closed via `*_exit[]` elements or `core.close_formspec()`.
+
+## Inventory and items
+
+### list
+
+```
+list[<inventory_location>;<list_name>;<X>,<Y>;<W>,<H>]
+list[<inventory_location>;<list_name>;<X>,<Y>;<W>,<H>;<starting_index>]
+```
+
+Displays a grid of inventory slots. `W` and `H` are in slot units. Common inventory locations: `current_player`, `current_node`, `detached:<name>`.
+
+```
+list[current_player;main;0,3;8,4]
+```
+
+### listring
+
+```
+listring[<inventory_location>;<list_name>]
+listring[]
+```
+
+Appends to an internal ring for shift-click item movement. The bare `listring[]` applies to the last two lists defined.
+
+### item_image
+
+```
+item_image[<X>,<Y>;<W>,<H>;<item_name>]
+```
+
+Shows the inventory image of a registered item or node.
+
+## Input elements
+
+### field
+
+```
+field[<X>,<Y>;<W>,<H>;<name>;<label>;<default>]
+```
+
+Single-line text input. Sent to `on_receive_fields` when a button is clicked or Enter is pressed. `default` supports `${metadata_key}` variable substitution.
+
+```
+field[0.5,1;7,0.8;mytext;Enter text:;Hello world]
+```
+
+### pwdfield
+
+```
+pwdfield[<X>,<Y>;<W>,<H>;<name>;<label>]
+```
+
+Password-masked version of `field`.
+
+### textarea
+
+```
+textarea[<X>,<Y>;<W>,<H>;<name>;<label>;<default>]
+```
+
+Multi-line text input with automatic word wrapping. If `name` is empty, the textarea is read-only (no background).
+
+### field_close_on_enter
+
+```
+field_close_on_enter[<name>;false]
+```
+
+Prevents Enter from closing the form for the named field. Useful for multi-step forms.
+
+## Buttons
+
+### button
+
+```
+button[<X>,<Y>;<W>,<H>;<name>;<label>]
+```
+
+Clickable button. Sends all field values when clicked.
+
+### button_exit
+
+```
+button_exit[<X>,<Y>;<W>,<H>;<name>;<label>]
+```
+
+Same as `button`, but also closes the form.
+
+### image_button
+
+```
+image_button[<X>,<Y>;<W>,<H>;<texture_name>;<name>;<label>]
+image_button[<X>,<Y>;<W>,<H>;<texture_name>;<name>;<label>;<noclip>;<drawborder>;<pressed_texture>]
+```
+
+Button with a custom texture. `noclip = true` allows placement outside the form bounds.
+
+### item_image_button
+
+```
+item_image_button[<X>,<Y>;<W>,<H>;<item_name>;<name>;<label>]
+```
+
+Button showing an item's inventory image. The item description is used as the tooltip.
+
+### button_url
+
+```
+button_url[<X>,<Y>;<W>,<H>;<name>;<label>;<url>]
+```
+
+Sends fields and offers the player a link to open in their browser. `url` must begin with `http://` or `https://`.
+
+## Display elements
+
+### label
+
+```
+label[<X>,<Y>;<label>]
+label[<X>,<Y>;<W>,<H>;<label>]   -- area label (formspec v9+)
+```
+
+Displays text. Newlines (`\n`) are supported. The area label variant wraps text and requires the real coordinate system.
+
+### image
+
+```
+image[<X>,<Y>;<W>,<H>;<texture_name>]
+image[<X>,<Y>;<W>,<H>;<texture_name>;<middle>]   -- 9-sliced (v6+)
+```
+
+### animated_image (formspec v6+)
+
+```
+animated_image[<X>,<Y>;<W>,<H>;<name>;<texture_name>;<frame_count>;<frame_duration>;<frame_start>]
+```
+
+Displays an animated image using a vertical frame strip. `frame_duration` is in milliseconds.
+
+### model
+
+```
+model[<X>,<Y>;<W>,<H>;<name>;<mesh>;<textures>;<rotation>;<continuous>;<mouse_control>;<frame_range>;<anim_speed>]
+```
+
+Displays a 3D mesh model. Textures are comma-separated. `rotation` format: `x,y` in degrees.
+
+### box
+
+```
+box[<X>,<Y>;<W>,<H>;<color>]
+```
+
+A simple colored rectangle. If the alpha component is omitted from the color, the box is semitransparent.
+
+### hypertext
+
+```
+hypertext[<X>,<Y>;<W>,<H>;<name>;<text>]
+```
+
+Formatted text with hyperlink support using Luanti's Markup Language.
+
+## Selection elements
+
+### dropdown
+
+```
+dropdown[<X>,<Y>;<W>;<name>;<item1>,<item2>,...;<selected_idx>]
+dropdown[<X>,<Y>;<W>;<name>;<item1>,<item2>,...;<selected_idx>;<index_event>]
+```
+
+With `index_event = true`, the field value in `on_receive_fields` is the item index (1-based) rather than the item string.
+
+### checkbox
+
+```
+checkbox[<X>,<Y>;<name>;<label>;<selected>]
+```
+
+`selected` is `true` or `false`.
+
+### textlist
+
+```
+textlist[<X>,<Y>;<W>,<H>;<name>;<elem1>,<elem2>,...]
+textlist[<X>,<Y>;<W>,<H>;<name>;<elem1>,...;<selected_idx>;<transparent>]
+```
+
+Scrollable list of text items. Items can be prefixed with `#RRGGBB` to set their color.
+
+### tabheader
+
+```
+tabheader[<X>,<Y>;<name>;<caption1>,<caption2>,...;<current_tab>;<transparent>;<draw_border>]
+```
+
+A row of tab buttons. The `current_tab` is 1-indexed. Ignores formspec size.
+
+### scrollbar
+
+```
+scrollbar[<X>,<Y>;<W>,<H>;<orientation>;<name>;<value>]
+```
+
+Returns a value 0–1000 by default. Use `scrollbaroptions[]` before the element to change the range.
+
+### table
+
+```
+table[<X>,<Y>;<W>,<H>;<name>;<cell1>,<cell2>,...;<selected_idx>]
+```
+
+Scrollable multi-column table. Column definitions set with `tablecolumns[]` before this element.
+
+## Styling
+
+### style and style_type
+
+```
+style[<name>;<property1>;<property2>;...]
+style_type[<type>;<property1>;<property2>;...]
+```
+
+Must be placed **before** the element it targets. `*` matches all elements of the given type.
+
+```
+style_type[button;bgcolor=#336699;textcolor=#ffffff]
+style[my_button:hovered;bgcolor=#4477bb]
+```
+
+### bgcolor
+
+```
+bgcolor[<bgcolor>;<fullscreen>;<fbgcolor>]
+```
+
+Sets the background color of the form. `fullscreen` can be `false`, `true`, `both`, or `neither`.
+
+### listcolors
+
+```
+listcolors[<slot_bg>;<slot_bg_hover>;<slot_border>;<tooltip_bg>;<tooltip_fg>]
+```
+
+Overrides the colors of inventory slots.
+
+### set_focus
+
+```
+set_focus[<name>;<force>]
+```
+
+Must be placed before the target element. `force = true` overrides existing player focus every time the form is sent.
+
+## Receiving form events
+
+```lua
+core.register_on_player_receive_fields(function(player, formname, fields)
+    if formname ~= "mymod:myform" then return end
+
+    if fields.mybutton then
+        local text = fields.mytext
+        minetest.chat_send_player(player:get_player_name(), "You entered: " .. text)
+    end
+end)
+```
+
+For node metadata formspecs, use `on_receive_fields` in the node definition:
+
+```lua
+core.register_node("mymod:sign", {
+    on_rightclick = function(pos, node, clicker)
+        local meta = core.get_meta(pos)
+        core.show_formspec(clicker:get_player_name(), "mymod:sign",
+            "formspec_version[4]size[8,3]" ..
+            "field[0.5,0.5;7,0.8;text;Sign text;" .. meta:get_string("text") .. "]" ..
+            "button_exit[2.5,2;3,0.8;save;Save]"
+        )
+    end,
+    on_receive_fields = function(pos, formname, fields, sender)
+        if fields.save then
+            local meta = core.get_meta(pos)
+            meta:set_string("text", fields.text)
+        end
+    end,
+})
+```
+
+## Complete example
+
+```lua
+local function show_crafting_form(player)
+    local fs = "formspec_version[4]" ..
+        "size[10,8]" ..
+        "label[0.5,0.5;Crafting Table]" ..
+        "list[current_player;craft;1.5,1;3,3]" ..
+        "list[current_player;craftpreview;7,2;1,1]" ..
+        "image[6,2.5;0.5,0.5;gui_furnace_arrow_bg.png]" ..
+        "list[current_player;main;0.5,4.75;8,1]" ..
+        "list[current_player;main;0.5,6;8,3;8]" ..
+        "listring[current_player;main]" ..
+        "listring[current_player;craft]" ..
+        "button_exit[4,7;2,0.8;close;Close]"
+    core.show_formspec(player:get_player_name(), "mymod:crafting", fs)
+end
+```

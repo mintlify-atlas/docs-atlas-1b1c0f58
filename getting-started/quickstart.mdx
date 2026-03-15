@@ -1,0 +1,109 @@
+---
+title: "Quickstart"
+description: "First launch, main menu, creating a world, and default controls."
+---
+
+## First launch
+
+When you open Luanti for the first time you are presented with the **main menu**. From here you can:
+
+- **Start Game** — create or load a singleplayer world
+- **Join Game** — connect to a multiplayer server
+- **Content** — browse and install games, mods, and texture packs
+- **Settings** — adjust graphics, audio, controls, and more
+
+## Creating your first world
+
+<Steps>
+  <Step title="Select a game">
+    In the **Start Game** tab, choose a game from the left-hand panel. If no games are installed, open the **Content** tab and install one (for example, *Minetest Game* or another community game).
+  </Step>
+  <Step title="Create a new world">
+    Click **New World**. Enter a world name, choose a map generator (e.g. `v7` for the default terrain), and optionally enable **Creative Mode** or **Enable Damage**.
+  </Step>
+  <Step title="Start playing">
+    Select your world in the list and click **Play Game**. The world will generate and you will spawn into it.
+  </Step>
+</Steps>
+
+<Tip>
+  You can change world settings at any time from the **Start Game** tab by selecting the world and clicking **Configure**.
+</Tip>
+
+## Default controls
+
+All controls are re-bindable in **Settings → Controls**.
+
+### Movement
+
+| Input | Action |
+|-------|--------|
+| `W` `A` `S` `D` | Move |
+| Mouse | Look around |
+| `Space` | Jump / move up |
+| `Shift` | Sneak / move down |
+| `E` | Aux1 (fast move in fast mode; games may add special uses) |
+
+### Interaction
+
+| Input | Action |
+|-------|--------|
+| Left mouse button | Dig / punch / use |
+| Right mouse button | Place / use |
+| `Shift` + right mouse button | Build without using |
+| `Q` | Drop itemstack |
+| `Shift` + `Q` | Drop single item |
+
+### Inventory and hotbar
+
+| Input | Action |
+|-------|--------|
+| `I` | Open inventory |
+| Mouse wheel | Select item in hotbar |
+| `0`–`9` | Select hotbar slot |
+
+### Interface
+
+| Input | Action |
+|-------|--------|
+| `Esc` | Pause menu / abort / exit (pauses singleplayer only) |
+| `T` | Open chat |
+| `/` | Open command input |
+| `F1` | Hide / show HUD |
+| `F2` | Hide / show chat |
+| `F3` | Toggle fog |
+| `F5` | Cycle debug information screens |
+| `F6` | Cycle profiler info screens |
+| `F10` | Show / hide console |
+| `F12` | Take screenshot |
+
+### View and modes
+
+| Input | Action |
+|-------|--------|
+| `+` / `-` | Increase / decrease view range |
+| `C` | Cycle camera modes |
+| `V` | Cycle minimap modes |
+| `Shift` + `V` | Change minimap orientation |
+| `Z` | Zoom (requires `zoom` privilege) |
+| `K` | Toggle fly mode (requires `fly` privilege) |
+| `J` | Toggle fast mode (requires `fast` privilege) |
+| `H` | Toggle noclip mode (requires `noclip` privilege) |
+
+## Joining a multiplayer server
+
+<Steps>
+  <Step title="Open the Join Game tab">
+    In the main menu, select **Join Game**.
+  </Step>
+  <Step title="Browse or enter a server address">
+    Choose a server from the public server list, or enter a server address and port manually (default port: `30000`).
+  </Step>
+  <Step title="Enter your credentials and connect">
+    Enter your player name and password, then click **Connect**. If the server allows open registration, a new account will be created automatically on first connection.
+  </Step>
+</Steps>
+
+<Note>
+  Your player name and the configuration file are created the first time you close Luanti. The config file is saved to `user/minetest.conf`.
+</Note>

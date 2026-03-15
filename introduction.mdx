@@ -1,0 +1,101 @@
+---
+title: "Luanti"
+description: "A free, open-source voxel game engine with easy modding and game creation"
+---
+
+<img
+  className="block"
+  src="https://media.brand.dev/ed5eb937-ecc4-442b-b9b0-91351e6aa955.png"
+  alt="Luanti Logo"
+  style={{ maxWidth: "200px", marginBottom: "2rem" }}
+/>
+
+# Welcome to Luanti
+
+Luanti (formerly Minetest) is a free, open-source voxel game engine. Build and play voxel games with a powerful Lua scripting API that makes it easy to create mods, games, and custom content. Whether you're a player, modder, or game developer, Luanti provides the tools you need.
+
+<CardGroup cols={2}>
+  <Card title="Quick Installation" icon="download" href="/getting-started/installation">
+    Get Luanti running on Linux, Windows, or macOS in minutes
+  </Card>
+  <Card title="Play a Game" icon="gamepad" href="/getting-started/quickstart">
+    Learn the basics — controls, worlds, and the main menu
+  </Card>
+  <Card title="Create a Mod" icon="puzzle-piece" href="/modding/introduction">
+    Start scripting with the Lua API to add custom content
+  </Card>
+  <Card title="Build a Game" icon="cube" href="/games/overview">
+    Create a complete voxel game using the engine framework
+  </Card>
+</CardGroup>
+
+## Why Luanti?
+
+<CardGroup cols={3}>
+  <Card title="Open Source" icon="code-branch">
+    LGPL licensed. Free to use, modify, and distribute. Source code available on GitHub.
+  </Card>
+  <Card title="Cross-Platform" icon="laptop">
+    Runs on Linux, Windows, macOS, and Android. Build once, play everywhere.
+  </Card>
+  <Card title="Lua Scripting" icon="scroll">
+    A full Lua 5.1 API lets you create nodes, items, crafts, entities, UIs, and more.
+  </Card>
+  <Card title="Multiplayer" icon="users">
+    Built-in multiplayer server with configurable privileges, authentication, and ban management.
+  </Card>
+  <Card title="ContentDB" icon="box">
+    Browse and install thousands of mods, games, and texture packs from the community.
+  </Card>
+  <Card title="Procedural Worlds" icon="globe">
+    Multiple terrain generators (v5, v6, v7, valleys, carpathian, flat, fractal) with full biome control.
+  </Card>
+</CardGroup>
+
+## What's inside
+
+<Tabs>
+  <Tab title="For Players">
+    Luanti is a platform for playing voxel games. Install Luanti, browse **ContentDB** for games and mods, and start exploring procedurally-generated worlds in single-player or multiplayer.
+
+    - **Install**: [Packages available](/getting-started/installation) for all major platforms
+    - **Controls**: Fully rebindable keyboard/mouse controls
+    - **Worlds**: Create unlimited worlds with different map generators
+    - **Content**: Install mods and games through the built-in content browser
+  </Tab>
+  <Tab title="For Modders">
+    Luanti's Lua API lets you add nodes, items, craftable recipes, NPCs, map generation hooks, custom UIs (formspecs), HUD elements, sounds, and much more.
+
+    - **Mod structure**: A mod is a folder with `init.lua` and `mod.conf`
+    - **Server-side API**: Full access to the world, players, map, and game state
+    - **Client-side API**: Experimental API for client-side mods and overlays
+    - **ContentDB**: Publish your mod and reach thousands of players
+  </Tab>
+  <Tab title="For Game Developers">
+    Use Luanti as a foundation for your voxel game. Define a game's content through mods, configure map generation, customize the main menu, and ship a complete game to players.
+
+    - **Game creation**: Define games with `game.conf`, bundled mods, and custom menus
+    - **Full engine control**: C++ engine with Irrlicht renderer, supports custom shaders
+    - **Lua menu API**: Customize the main menu with Lua formspecs
+    - **Texture packs**: Support for custom texture packs and per-server textures
+  </Tab>
+</Tabs>
+
+## Version scheme
+
+Luanti follows `major.minor.patch` versioning since 5.0.0:
+
+- **Major** — incremented for breaking changes
+- **Minor** — new non-breaking features
+- **Patch** — bug fixes and minor tweaks
+
+<Note>
+  The namespace `minetest` (e.g. `minetest.something`) is now called `core` following the rename from Minetest to Luanti. The old `minetest` alias still works for backward compatibility.
+</Note>
+
+## Community
+
+- **Forum**: [forum.luanti.org](https://forum.luanti.org/)
+- **IRC**: `#luanti` on Libera.Chat
+- **GitHub**: [luanti-org/luanti](https://github.com/luanti-org/luanti)
+- **ContentDB**: [content.luanti.org](https://content.luanti.org/)

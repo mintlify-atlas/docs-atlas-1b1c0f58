@@ -1,0 +1,204 @@
+---
+title: "Your First Mod"
+description: "Step-by-step tutorial: create a simple mod that registers a new node, a crafting recipe, and a tool."
+---
+
+This tutorial walks you through creating a complete, working Luanti mod from scratch. By the end you will have a mod that adds a **Glowstone** node that emits light, a **Glowstone Fragment** craft item, and a simple crafting recipe.
+
+## Prerequisites
+
+- Luanti installed and a world you can start
+- A text editor
+- Basic familiarity with Lua syntax (variables, tables, functions)
+
+<Steps>
+
+<Step title="Create the mod directory">
+
+Locate your Luanti user data directory:
+
+- **Linux**: `~/.minetest/` (or `~/.local/share/luanti/`)
+- **Windows**: `%APPDATA%\Luanti\`
+- **macOS**: `~/Library/Application Support/luanti/`
+
+Create a new directory inside `mods/`:
+
+```
+mods/
+└── glowstone/
+```
+
+</Step>
+
+<Step title="Create mod.conf">
+
+Create `mods/glowstone/mod.conf`:
+
+```ini
+name = glowstone
+title = Glowstone
+description = Adds a glowing stone node and related items.
+```
+
+No dependencies are required for this tutorial — the node uses only built-in engine features.
+
+</Step>
+
+<Step title="Add a texture">
+
+Create the `textures/` directory and add a texture file named `glowstone_block.png`. For testing, you can copy any 16×16 PNG from another mod or use any image editor to create a simple yellow square.
+
+```
+mods/glowstone/
+    textures/
+        glowstone_block.png
+        glowstone_fragment.png
+```
+
+<Note>
+Texture filenames must use only `a-zA-Z0-9_.-` and should be prefixed with the mod name to avoid collisions.
+</Note>
+
+</Step>
+
+<Step title="Create init.lua — register the node">
+
+Create `mods/glowstone/init.lua` and add the node registration:
+
+```lua
+-- mods/glowstone/init.lua
+
+-- Register the Glowstone block node
+core.register_node("glowstone:block", {
+    description = "Glowstone",
+    tiles = {"glowstone_block.png"},
+
+    -- Emit light at the maximum level
+    light_source = core.LIGHT_MAX,
+
+    -- Groups determine how the node can be dug
+    -- cracky = 3 means it breaks quickly with a pickaxe
+    groups = {cracky = 3},
+
+    -- Dropped item when dug (defaults to the node itself)
+    drop = "glowstone:block",
+
+    -- Node sounds (optional — using default stone sounds if default mod is present)
+    -- sounds = default.node_sound_stone_defaults(),
+})
+```
+
+</Step>
+
+<Step title="Register a craft item">
+
+Add a craft item (a non-node item used as an ingredient) to `init.lua`:
+
+```lua
+-- Register a Glowstone Fragment craft item
+core.register_craftitem("glowstone:fragment", {
+    description = "Glowstone Fragment",
+    inventory_image = "glowstone_fragment.png",
+})
+```
+
+</Step>
+
+<Step title="Register crafting recipes">
+
+Add recipes so players can craft and obtain the items:
+
+```lua
+-- Craft 4 fragments into 1 glowstone block (shaped, 2x2)
+core.register_craft({
+    output = "glowstone:block",
+    recipe = {
+        {"glowstone:fragment", "glowstone:fragment"},
+        {"glowstone:fragment", "glowstone:fragment"},
+    },
+})
+
+-- Break a block back into 4 fragments (shapeless)
+core.register_craft({
+    type = "shapeless",
+    output = "glowstone:fragment 4",
+    recipe = {"glowstone:block"},
+})
+```
+
+</Step>
+
+<Step title="Enable the mod and test">
+
+1. Open Luanti and go to **Content** → **Mods**.
+2. Find **Glowstone** in the list and enable it.
+3. Create or open a world and start it.
+4. Open the chat and give yourself the node: `/giveme glowstone:block`
+5. Place it — it should emit light.
+6. Give yourself fragments and try crafting the block in your inventory crafting grid.
+
+<Tip>
+Use `/giveme glowstone:fragment 8` to get enough fragments to test the recipe.
+</Tip>
+
+</Step>
+
+</Steps>
+
+## Complete init.lua
+
+Here is the full file for reference:
+
+```lua
+-- mods/glowstone/init.lua
+
+-- Node: Glowstone block that emits maximum light
+core.register_node("glowstone:block", {
+    description = "Glowstone",
+    tiles = {"glowstone_block.png"},
+    light_source = core.LIGHT_MAX,
+    groups = {cracky = 3},
+    drop = "glowstone:block",
+})
+
+-- Craft item: Glowstone Fragment (ingredient)
+core.register_craftitem("glowstone:fragment", {
+    description = "Glowstone Fragment",
+    inventory_image = "glowstone_fragment.png",
+})
+
+-- Recipe: 4 fragments -> 1 block
+core.register_craft({
+    output = "glowstone:block",
+    recipe = {
+        {"glowstone:fragment", "glowstone:fragment"},
+        {"glowstone:fragment", "glowstone:fragment"},
+    },
+})
+
+-- Recipe: 1 block -> 4 fragments
+core.register_craft({
+    type = "shapeless",
+    output = "glowstone:fragment 4",
+    recipe = {"glowstone:block"},
+})
+
+core.log("action", "[glowstone] Mod loaded.")
+```
+
+## What to try next
+
+<CardGroup cols={2}>
+  <Card title="Node definition" icon="cube" href="/modding/nodes">
+    Learn all the properties available when registering nodes: drawtype, node boxes, metadata, and callbacks.
+  </Card>
+  <Card title="Items and tools" icon="hammer" href="/modding/items-tools">
+    Register tools with digging capabilities, wear, and custom callbacks.
+  </Card>
+  <Card title="Crafting recipes" icon="grid" href="/modding/crafting">
+    Explore all recipe types: shaped, shapeless, cooking, and fuel.
+  </Card>
+  <Card title="Players" icon="user" href="/modding/players">
+    Respond to join/leave events, check privileges, and interact with player objects.
+  </Card>
+</CardGroup>

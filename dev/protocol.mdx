@@ -1,0 +1,185 @@
+---
+title: "Network protocol"
+description: "Overview of the Luanti client-server network protocol: UDP transport, packet types, connection handshake, and peer ID assignment"
+---
+
+Luanti uses a custom protocol over **UDP**. All integers are **big-endian** (MSB first).
+
+For authoritative details refer to the source files:
+- `network/mtp/internal.h`
+- `network/networkprotocol.h` and `network/networkprotocol.cpp`
+- `server/clientiface.h`
+
+<Note>
+  The protocol documentation in `doc/protocol.txt` is an early, incomplete draft. The source files listed above are the definitive reference.
+</Note>
+
+## Architecture
+
+Luanti uses a custom reliable-delivery layer on top of UDP. The transport layer provides:
+
+- **Reliable delivery**: packets are acknowledged and retransmitted on loss.
+- **Sequenced delivery**: packets have sequence numbers to detect duplicates and out-of-order delivery.
+- **Channels**: multiple logical channels over a single UDP socket (channel 0 is used for the connection handshake).
+
+Above the transport layer, the application layer exchanges named command packets. The server listens on UDP port **30000** by default.
+
+## Packet structure
+
+Every packet begins with a **basic header**:
+
+```
+u32  protocol_id   = 0x4f457403   ("OEt\x03")
+u16  sender_peer_id               (assigned peer ID, or 0 for uninitialized)
+u8   channel                      (logical channel number)
+```
+
+Following the basic header is a **packet type header** indicating the packet type:
+
+| Type value | Name | Description |
+|---|---|---|
+| `0` | `TYPE_CONTROL` | Control packet (connection management) |
+| `1` | `TYPE_ORIGINAL` | Single-fragment application packet |
+| `2` | `TYPE_SPLIT` | Fragment of a larger application packet |
+| `3` | `TYPE_RELIABLE` | Reliable-delivery wrapper |
+
+### Reliable packet header
+
+Reliable packets wrap an inner packet and add a sequence number:
+
+```
+u8   type     = 3   (TYPE_RELIABLE)
+u16  seqnum         (sequence number, starts at SEQNUM_INITIAL = 65500)
+```
+
+Followed by the inner (wrapped) packet.
+
+### Control packet header
+
+```
+u8  type         = 0   (TYPE_CONTROL)
+u8  controltype        (see control types below)
+```
+
+| `controltype` | Name | Description |
+|---|---|---|
+| `0` | `CONTROLTYPE_ACK` | Acknowledge receipt of a reliable packet |
+| `1` | `CONTROLTYPE_SET_PEER_ID` | Server assigns a peer ID to the client |
+| `2` | `CONTROLTYPE_PING` | Keepalive ping |
+| `3` | `CONTROLTYPE_DISCO` | Disconnect |
+
+## Connection handshake
+
+The following sequence establishes a connection between a new client and the server.
+
+<Steps>
+  <Step title="Client sends initialization packet">
+    The client sends a reliable original packet with `sender_peer_id = 0` (`PEER_ID_INEXISTENT`) on channel 0:
+
+    ```
+    # Basic header
+    u32  protocol_id  = 0x4f457403
+    u16  sender_peer_id = 0          (PEER_ID_INEXISTENT)
+    u8   channel      = 0
+    # Reliable wrapper
+    u8   type         = 3            (TYPE_RELIABLE)
+    u16  seqnum       = 65500        (SEQNUM_INITIAL)
+    # Inner: original packet with no payload
+    u8   type         = 1            (TYPE_ORIGINAL)
+    ```
+
+    The reliable wrapper allows the client to retransmit the initialization packet if no reply arrives, preventing accidental double-initialization via the sequence number.
+  </Step>
+
+  <Step title="Server responds with peer ID assignment">
+    The server assigns the client a new peer ID (not 0 or 1) and sends a control packet:
+
+    ```
+    # Basic header
+    u32  protocol_id  = 0x4f457403
+    u16  sender_peer_id = 0          (still PEER_ID_INEXISTENT at this stage)
+    u8   channel      = 0
+    # Reliable wrapper
+    u8   type         = 3            (TYPE_RELIABLE)
+    u16  seqnum       = 65500
+    # Control packet
+    u8   type         = 0            (TYPE_CONTROL)
+    u8   controltype  = 1            (CONTROLTYPE_SET_PEER_ID)
+    u16  peer_id_new                 (newly assigned peer ID)
+    ```
+  </Step>
+
+  <Step title="Client uses the assigned peer ID">
+    After receiving `CONTROLTYPE_SET_PEER_ID`, the client uses the assigned peer ID in all subsequent packet headers.
+  </Step>
+</Steps>
+
+## Disconnecting
+
+Either side can terminate the connection by sending a control packet with `controltype = CONTROLTYPE_DISCO`:
+
+```
+# Basic header
+u32  protocol_id  = 0x4f457403
+u16  sender_peer_id               (the assigned peer ID)
+u8   channel      = 0
+# Control packet
+u8   type         = 0             (TYPE_CONTROL)
+u8   controltype  = 3             (CONTROLTYPE_DISCO)
+```
+
+## Checking if a server is up
+
+The minimal sequence to probe whether a server is listening — send an init packet and check for a peer ID response — can be implemented in a few lines. Below is a working Python 3 example:
+
+```python
+#!/usr/bin/env python3
+import sys, time, socket
+
+address = ""
+port = 30000
+if len(sys.argv) <= 1:
+    print("Usage: %s <address>" % sys.argv[0])
+    exit()
+if ":" in sys.argv[1]:
+    address = sys.argv[1].split(":")[0]
+    try:
+        port = int(sys.argv[1].split(":")[1])
+    except ValueError:
+        print("Please specify a valid port")
+        exit()
+else:
+    address = sys.argv[1]
+
+try:
+    start = time.time()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(2.0)
+    buf = b"\x4f\x45\x74\x03\x00\x00\x00\x01"
+    sock.sendto(buf, (address, port))
+    data, addr = sock.recvfrom(1000)
+    if data:
+        peer_id = data[12:14]
+        buf = b"\x4f\x45\x74\x03" + peer_id + b"\x00\x00\x03"
+        sock.sendto(buf, (address, port))
+        sock.close()
+        end = time.time()
+        print("%s is up (%0.5fms)" % (sys.argv[1], end - start))
+    else:
+        print("%s seems to be down " % sys.argv[1])
+except Exception as err:
+    print("%s seems to be down (%s) " % (sys.argv[1], str(err)))
+```
+
+The raw bytes of the initialization packet are:
+
+| Offset | Value | Description |
+|---|---|---|
+| 0–3 | `0x4f457403` | `PROTOCOL_ID` |
+| 4–5 | `0x0000` | `sender_peer_id = 0` |
+| 6 | `0x00` | `channel = 0` |
+| 7 | `0x01` | `TYPE_ORIGINAL` |
+
+## Further reading
+
+The application-layer protocol (the actual game commands sent after the handshake) is documented in `network/networkprotocol.h`. Commands are identified by a `u16` command ID and vary by the state of the connection.

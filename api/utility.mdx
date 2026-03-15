@@ -1,0 +1,292 @@
+---
+title: "Utility Functions"
+description: "Utility functions: core.log, core.get_modpath, core.get_worldpath, core.serialize/deserialize, core.compress/decompress, math helpers, and vector operations."
+---
+
+## Logging
+
+### `core.log`
+
+```lua
+core.log([level,] text)
+```
+
+Writes a message to the log.
+
+<ParamField path="level" type="string">
+  Log level. One of `"none"`, `"error"`, `"warning"`, `"action"`, `"info"`, `"verbose"`. Default: `"none"`.
+</ParamField>
+<ParamField path="text" type="string" required>Message to log.</ParamField>
+
+```lua
+core.log("action", "Player joined")
+core.log("error", "Something went wrong")
+```
+
+### `core.debug`
+
+```lua
+core.debug(...)
+```
+
+Calls `core.log` with all arguments converted to strings and separated by tabs (similar to `print`). Always printed to stderr and the logfile.
+
+## Path functions
+
+### `core.get_modpath`
+
+```lua
+local path = core.get_modpath(modname)
+```
+
+Returns the absolute filesystem path to the directory of the named mod.
+
+```lua
+local f = io.open(core.get_modpath("mymod") .. "/data.txt", "r")
+```
+
+### `core.get_worldpath`
+
+```lua
+local path = core.get_worldpath()
+```
+
+Returns the absolute path to the current world directory.
+
+### `core.get_gamepath`
+
+```lua
+local path = core.get_gamepath()
+```
+
+Returns the path to the current game directory.
+
+### `core.get_version`
+
+```lua
+local info = core.get_version()
+```
+
+<ResponseField name="return" type="table">
+  ```lua
+  {
+      project   = "Luanti",
+      string    = "5.x.y-dev",
+      proto_min = number,
+      proto_max = number,
+      hash      = "...",     -- full git hash if available
+      is_dev    = boolean,
+  }
+  ```
+  Use for informational purposes only. Test for API feature presence by checking if functions exist:
+  ```lua
+  if core.some_new_function then ... end
+  ```
+</ResponseField>
+
+## Filesystem utilities
+
+```lua
+core.path_exists(path)              -- returns boolean
+core.mkdir(path)                    -- creates directory tree, returns boolean
+core.rmdir(path, recursive)         -- removes directory, returns boolean
+core.cpdir(source, destination)     -- copies directory, returns boolean
+core.mvdir(source, destination)     -- moves directory, returns boolean
+core.get_dir_list(path, is_dir)     -- returns list of entry names
+-- is_dir: nil=all, true=subdirs only, false=files only
+
+core.safe_file_write(path, content) -- atomic file write, returns boolean
+```
+
+## Serialization
+
+### `core.serialize`
+
+```lua
+local str = core.serialize(value)
+```
+
+Converts a value (table, string, number, boolean, or nil) to a string that can be re-parsed by `core.deserialize`.
+
+```lua
+core.serialize({foo="bar"})  -- returns 'return { ["foo"] = "bar" }'
+```
+
+### `core.deserialize`
+
+```lua
+local value = core.deserialize(string, safe)
+```
+
+Converts a string produced by `core.serialize` back to a Lua value.
+
+<ParamField path="string" type="string" required>Serialized string.</ParamField>
+<ParamField path="safe" type="boolean">
+  If true, strips embedded functions. Default: false.
+</ParamField>
+
+<Warning>Do not deserialize untrusted data. Even with `safe = true`, the function should only be used on data you serialized yourself.</Warning>
+
+### JSON
+
+```lua
+core.parse_json(string, nullvalue, return_error)  -- JSON string -> Lua value
+core.write_json(data, styled)                      -- Lua value -> JSON string
+```
+
+`parse_json` returns `nil` on failure (plus an error message if `return_error = true`).
+
+`write_json` requires string or positive integer keys; mixing types is not allowed.
+
+## Compression
+
+### `core.compress`
+
+```lua
+local compressed = core.compress(data, method, ...)
+```
+
+<ParamField path="data" type="string" required>Data to compress.</ParamField>
+<ParamField path="method" type="string" required>
+  Compression method:
+  - `"deflate"` — zlib deflate. Optional `level` argument (0–9).
+  - `"zstd"` — Zstandard. Optional `level` argument (default 3).
+</ParamField>
+
+### `core.decompress`
+
+```lua
+local data = core.decompress(compressed_data, method, ...)
+```
+
+Decompresses data using the same method names as `core.compress`.
+
+## Hashing and encoding
+
+```lua
+core.sha1(data, raw)     -- returns SHA-1 hash (hex string or raw bytes)
+core.sha256(data, raw)   -- returns SHA-256 hash
+core.encode_base64(str)  -- returns base64-encoded string
+core.decode_base64(str)  -- returns decoded string or nil
+core.rgba(r, g, b, a)    -- returns ColorString, e.g. "#0A141E28"
+core.urlencode(str)      -- percent-encodes reserved URI characters
+```
+
+## Color utilities
+
+```lua
+core.colorspec_to_colorstring(colorspec)  -- returns "#RRGGBBAA" string or nil
+core.colorspec_to_bytes(colorspec)         -- returns 4-byte RGBA string
+core.colorspec_to_table(colorspec)         -- returns {r, g, b, a} table
+```
+
+## Vector operations
+
+Vectors are tables `{x=num, y=num, z=num}`. The `vector` module provides utilities:
+
+```lua
+vector.new(x, y, z)         -- create vector
+vector.zero()               -- {x=0, y=0, z=0}
+vector.copy(v)              -- copy
+vector.length(v)            -- magnitude
+vector.normalize(v)         -- unit vector
+vector.distance(a, b)       -- Euclidean distance
+vector.direction(from, to)  -- unit vector from 'from' to 'to'
+vector.add(a, b)            -- component-wise add (or add scalar)
+vector.subtract(a, b)       -- component-wise subtract
+vector.multiply(v, s)       -- scale by scalar or component-wise
+vector.divide(v, s)         -- divide by scalar
+vector.dot(a, b)            -- dot product
+vector.cross(a, b)          -- cross product
+vector.round(v)             -- round to nearest integer components
+vector.floor(v)             -- floor each component
+vector.ceil(v)              -- ceil each component
+vector.equals(a, b)         -- component-wise equality
+vector.apply(v, func)       -- apply func to each component
+vector.rotate(v, rot)       -- rotate vector by rotation vector (radians)
+vector.rotate_around_axis(v, axis, angle) -- rotate around axis
+```
+
+Vectors also support arithmetic operators: `+`, `-`, `*`, `/`, `==`.
+
+## Math helpers
+
+```lua
+core.hash_node_position(pos)         -- returns 48-bit integer unique to pos
+core.get_position_from_hash(hash)    -- inverse of hash_node_position
+core.get_content_id(name)            -- returns integer content ID for node name
+core.get_name_from_content_id(id)    -- returns node name for content ID
+core.get_item_group(name, group)     -- returns group rating (0 = not in group)
+core.encode_png(width, height, data, compression)  -- returns PNG as string
+core.time_to_day_night_ratio(time_of_day)           -- converts timeofday to day-night ratio
+```
+
+## Settings API
+
+```lua
+core.settings:get(key)           -- returns string or nil
+core.settings:get_bool(key, default)  -- returns boolean or nil
+core.settings:set(key, value)    -- set a setting
+core.settings:set_bool(key, value)
+core.settings:write()            -- save settings to minetest.conf
+```
+
+Custom `Settings` instances can be created for other config files:
+```lua
+local s = Settings(path_to_file)
+```
+
+## Mod storage
+
+```lua
+local storage = core.get_mod_storage()
+-- Returns a StorageRef (MetaDataRef subclass) for persistent per-mod storage.
+-- Must be called at mod load time.
+storage:set_string("key", "value")
+local v = storage:get_string("key")
+```
+
+## Async environment
+
+```lua
+core.handle_async(func, callback, ...)
+-- Queue func to run in an isolated async thread.
+-- When func returns, callback is called on the main thread with the return values.
+```
+
+```lua
+core.register_async_dofile(path)
+-- Register a Lua file to be loaded when async environments are initialized.
+```
+
+## Timing
+
+```lua
+local job = core.after(time, func, ...)
+-- Call func after `time` seconds (fractional allowed).
+-- Returns a job object.
+
+job:cancel()  -- cancel the scheduled call
+```
+
+## Chat utilities
+
+```lua
+core.chat_send_all(text)              -- send to all players
+core.chat_send_player(name, text)     -- send to one player
+core.colorize(color, text)            -- returns colored text string
+core.get_color_escape_sequence(color) -- returns escape sequence
+```
+
+## IPC (Inter-Process Communication)
+
+The IPC mechanism allows sharing data between the main, mapgen, and async Lua environments.
+
+```lua
+core.ipc_set(key, value)        -- write a value
+core.ipc_get(key)               -- read a value (returns nil if absent)
+core.ipc_cas(key, old, new)     -- compare-and-swap, returns boolean
+core.ipc_poll(key, timeout_ms)  -- block until non-nil (use sparingly!)
+```
+
+<Warning>IPC performs serialization on each access. Modifying a reference obtained from `ipc_get` has no effect on the stored value.</Warning>

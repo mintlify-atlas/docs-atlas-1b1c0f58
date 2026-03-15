@@ -1,0 +1,291 @@
+---
+title: "HUD Elements"
+description: "Add and manage HUD elements in Luanti: image, text, statbar, inventory, waypoint, compass, and minimap."
+---
+
+The HUD (Heads-Up Display) allows mods to overlay information on the player's screen. Elements are managed per-player via the player `ObjectRef`.
+
+## Core functions
+
+```lua
+-- Add an element; returns ID number or nil on failure
+local id = player:hud_add(definition)
+
+-- Retrieve element definition by ID
+local def = player:hud_get(id)
+
+-- Get all HUD elements
+local all = player:hud_get_all()  -- returns {[id] = def, ...}
+
+-- Update a single field of an existing element
+player:hud_change(id, "text", "new text")
+
+-- Remove element
+player:hud_remove(id)
+```
+
+<Note>
+  Track IDs in your mod. `hud_get_all()` is available but you should only modify elements your mod created.
+</Note>
+
+## Common fields
+
+These fields apply to all element types:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | string | Element type (see below) |
+| `position` | `{x, y}` | Screen position, 0.0–1.0 (0,0 = top-left) |
+| `name` | string | Descriptive label (not displayed) |
+| `scale` | `{x, y}` | Size scaling |
+| `alignment` | `{x, y}` | Alignment from position point; −1 to +1 |
+| `offset` | `{x, y}` | Pixel offset from position (DPI-aware) |
+| `z_index` | number | Stacking order (lower = behind) |
+
+### Recommended z-index values
+
+| Z-index | Purpose |
+|---------|---------|
+| −400 | Graphical effects (vignette) |
+| −300 | Name tags, waypoints |
+| −200 | Wield hand |
+| −100 | Things blocking view |
+| 0 | Default (crosshair, hotbar, minimap, statbars) |
+| 100 | Temporary text or notification icons |
+| 1000 | Full-screen effects (credits, blackout) |
+
+## Element types
+
+### image
+
+Displays a texture.
+
+```lua
+local id = player:hud_add({
+    type      = "image",
+    position  = {x = 0.5, y = 0.5},
+    scale     = {x = 1, y = 1},   -- 1 = original size; negative = % of screen
+    text      = "mymod_icon.png",  -- texture name
+    alignment = {x = 0, y = 0},
+    offset    = {x = 0, y = 0},
+})
+```
+
+`scale` behavior:
+- Positive values multiply the source image size
+- Negative values are percentages of the screen dimension (e.g. `x = -20` → 20% of screen width)
+
+### text
+
+Displays a text string.
+
+```lua
+local id = player:hud_add({
+    type      = "text",
+    position  = {x = 0.5, y = 0.1},
+    scale     = {x = 100, y = 100},  -- bounding box
+    text      = "Score: " .. score,
+    number    = 0xFFFFFF,             -- ARGB color (white)
+    alignment = {x = 0, y = 0},
+    size      = {x = 1},              -- multiplier of player font size
+    style     = 0,                    -- bitfield: 1=bold, 2=italic, 4=monospace
+})
+```
+
+- Supports `core.translate()` and `core.colorize()`
+- Alpha channel in `number` requires client protocol ≥ 5.15
+- To hide text, set `text = ""` (setting alpha to 0 does not hide it)
+
+### statbar
+
+A horizontal bar made of half-images, typically used for health and breath.
+
+```lua
+local id = player:hud_add({
+    type      = "statbar",
+    position  = {x = 0.5, y = 0.9},
+    text      = "heart.png",          -- filled texture
+    text2     = "heart_bg.png",       -- background/empty texture
+    number    = 20,                   -- filled half-images (20 = 10 full hearts)
+    item      = 20,                   -- max value for background
+    direction = 0,                    -- 0 = left-to-right
+    offset    = {x = -10 * 24, y = -24},
+    size      = {x = 24, y = 24},     -- override texture pack image size
+})
+```
+
+`number` of 1 draws a half-image; 2 draws a full image. Odd values split the last image vertically.
+
+### inventory
+
+Displays a subset of an inventory list.
+
+```lua
+local id = player:hud_add({
+    type      = "inventory",
+    position  = {x = 0.5, y = 1.0},
+    text      = "main",     -- inventory list name
+    number    = 8,          -- number of slots to show
+    item      = 0,          -- selected slot index
+    direction = 0,
+    alignment = {x = 0, y = -1},
+    offset    = {x = 0, y = -12},
+})
+```
+
+### hotbar
+
+The standard hotbar element (built-in, but you can add custom ones).
+
+```lua
+local id = player:hud_add({
+    type      = "hotbar",
+    position  = {x = 0.5, y = 1.0},
+    direction = 0,
+    offset    = {x = 0, y = -44},
+    alignment = {x = 0, y = -1},
+})
+```
+
+### waypoint
+
+Displays a distance label anchored to a world position.
+
+```lua
+local id = player:hud_add({
+    type      = "waypoint",
+    name      = "Base",
+    text      = "m",            -- distance suffix
+    precision = 10,             -- decimal places × 10 (10 = 1 decimal)
+    number    = 0xFF0000,       -- label color
+    world_pos = {x=0, y=64, z=0},
+    alignment = {x = 0, y = -1},
+    offset    = {x = 0, y = 0},
+})
+```
+
+`precision = 0` hides the distance. `precision = 1000` shows 3 decimal places.
+
+### image_waypoint
+
+Like `image`, but positioned by `world_pos` rather than screen coordinates.
+
+```lua
+local id = player:hud_add({
+    type      = "image_waypoint",
+    world_pos = {x=100, y=64, z=100},
+    text      = "mymod_marker.png",
+    scale     = {x = 1, y = 1},
+    alignment = {x = 0, y = -1},
+})
+```
+
+### compass
+
+Displays a texture rotated or translated according to the player's heading.
+
+```lua
+local id = player:hud_add({
+    type      = "compass",
+    position  = {x = 0.5, y = 0.1},
+    size      = {x = 512, y = 32},  -- negative = % of screen
+    text      = "mymod_compass.png",
+    alignment = {x = 0, y = 0},
+    direction = 0,  -- 0=rotate heading, 1=rotate inverse, 2=translate, 3=translate inverse
+})
+```
+
+For direction 2 or 3, the texture is repeated horizontally to fill the element and translated left/right.
+
+### minimap
+
+Displays the minimap as a HUD element (protocol ≥ 44).
+
+```lua
+local id = player:hud_add({
+    type      = "minimap",
+    position  = {x = 1, y = 0},
+    alignment = {x = -1, y = 1},
+    offset    = {x = -10, y = 10},
+    size      = {x = 256, y = 256},  -- negative = % of screen (protocol ≥ 45)
+})
+```
+
+## Updating elements
+
+```lua
+-- Change the displayed text
+player:hud_change(id, "text", "new value")
+
+-- Move the element
+player:hud_change(id, "position", {x = 0.5, y = 0.2})
+
+-- Change color
+player:hud_change(id, "number", 0x00FF00)
+```
+
+Modifiable stats: `position`, `name`, `scale`, `text`, `number`, `item`, `dir`, `alignment`, `offset`, `world_pos`, `size`, `z_index`, `text2`, `style`.
+
+## HUD flags
+
+Control built-in HUD elements per-player:
+
+```lua
+player:hud_set_flags({
+    hotbar          = true,
+    healthbar       = true,
+    crosshair       = true,
+    wielditem       = true,
+    breathbar       = true,
+    minimap         = true,
+    minimap_radar   = true,
+    basic_debug     = true,
+    chat            = true,
+})
+
+local flags = player:hud_get_flags()
+```
+
+## Hotbar customization
+
+```lua
+-- Set hotbar size (1–23)
+player:hud_set_hotbar_itemcount(9)
+local count = player:hud_get_hotbar_itemcount()
+
+-- Custom hotbar image
+player:hud_set_hotbar_image("mymod_hotbar.png")
+player:hud_set_hotbar_selected_image("mymod_hotbar_selected.png")
+```
+
+## Full example: health bar
+
+```lua
+local hud_ids = {}
+
+core.register_on_joinplayer(function(player)
+    local name = player:get_player_name()
+    hud_ids[name] = player:hud_add({
+        type      = "statbar",
+        position  = {x = 0.5, y = 1.0},
+        text      = "heart.png",
+        text2     = "heart_bg.png",
+        number    = player:get_hp(),
+        item      = 20,
+        direction = 0,
+        offset    = {x = -48 * 12, y = -48 - 12},
+        size      = {x = 24, y = 24},
+    })
+end)
+
+core.register_on_leaveplayer(function(player)
+    hud_ids[player:get_player_name()] = nil
+end)
+
+core.register_on_player_hpchange(function(player, hp_change)
+    local name = player:get_player_name()
+    if hud_ids[name] then
+        player:hud_change(hud_ids[name], "number", player:get_hp() + hp_change)
+    end
+end)
+```

@@ -1,0 +1,201 @@
+---
+title: "game.conf reference"
+description: "All supported keys in the game.conf configuration file, including title, mapgen settings, disabled settings, author, and aliases"
+---
+
+Every game must have a `game.conf` file in its root directory. The engine reads this file when listing games in the main menu and when creating or loading a world.
+
+## Example
+
+```ini game.conf
+title = My Voxel Game
+description = A survival voxel game focused on exploration and building.
+author = yourcontentdbusername
+
+first_mod = mycore
+last_mod = mycompat
+
+allowed_mapgens = v7,valleys,carpathian
+default_mapgen = v7
+
+disabled_settings = creative_mode
+```
+
+## Required keys
+
+### `title`
+
+The human-readable name displayed in the main menu and world-creation dialog.
+
+```ini
+title = Minetest Game
+```
+
+<Note>
+  The older key `name` is deprecated but still accepted as an alias for `title`.
+</Note>
+
+## Optional keys
+
+### `description`
+
+A short description shown in the content tab and on ContentDB. Supports translation via the `textdomain` key.
+
+```ini
+description = A sandbox survival game with crafting and exploration.
+```
+
+### `first_mod`
+
+The mod that must be loaded before any other mod in the game. Use this for a core library or initialisation mod that all other mods depend on.
+
+```ini
+first_mod = mycore
+```
+
+### `last_mod`
+
+The mod that must be loaded after all other mods. Use this for a compatibility or finalisation mod that patches content registered by other mods.
+
+```ini
+last_mod = mycompat
+```
+
+### `allowed_mapgens`
+
+A comma-separated list of map generators that are available for this game. All map generators not on this list are removed from the world-creation dialog.
+
+```ini
+allowed_mapgens = v5,v6,flat
+```
+
+If this key is omitted, all map generators are allowed.
+
+### `disallowed_mapgens`
+
+A comma-separated list of map generators to hide, even if they would otherwise be available.
+
+```ini
+disallowed_mapgens = v5,v6,flat
+```
+
+<Warning>
+  When both `allowed_mapgens` and `disallowed_mapgens` are specified, `allowed_mapgens` is applied first, then `disallowed_mapgens` is applied to the resulting list.
+</Warning>
+
+### `default_mapgen`
+
+The map generator selected by default when a player creates a new world.
+
+```ini
+default_mapgen = valleys
+```
+
+### `disallowed_mapgen_settings`
+
+A comma-separated list of mapgen setting names to hide from the world-creation dialog and game start menu. This is useful when your game requires specific generation parameters that players should not change.
+
+```ini
+disallowed_mapgen_settings = mgv5_spflags
+```
+
+Add `seed` to this list to hide the world seed input field.
+
+```ini
+disallowed_mapgen_settings = seed
+```
+
+### `disabled_settings`
+
+A comma-separated list of game-mode settings to hide from the **Start game** tab. Hidden settings are initialised to `false` when the game starts.
+
+```ini
+disabled_settings = enable_damage, creative_mode
+```
+
+Only the following settings are supported:
+
+| Setting | Effect when hidden |
+|---|---|
+| `enable_damage` | Damage is disabled; players cannot die |
+| `creative_mode` | Creative mode is disabled |
+| `enable_server` | Multiplayer server option is hidden |
+
+Prefix a setting name with `!` to initialise it to `true` instead of `false`. This does not apply to `enable_server`.
+
+```ini
+# Damage is always on; creative mode is always off
+disabled_settings = !enable_damage, creative_mode
+```
+
+### `map_persistent`
+
+Controls whether newly created worlds use a persistent map backend. Defaults to `true`, which means the `sqlite3` backend is used.
+
+```ini
+map_persistent = true
+```
+
+Set to `false` to default new worlds to an in-memory (non-persistent) map. This is rarely needed outside of testing.
+
+### `author`
+
+Your ContentDB username. This field is used by ContentDB to link the package to your account.
+
+```ini
+author = yourcontentdbusername
+```
+
+### `release`
+
+<Warning>
+  Do not set this key manually. It is an internal ID assigned and maintained by ContentDB to track package versions.
+</Warning>
+
+### `textdomain`
+
+The textdomain used to translate the `title` and `description` fields. Defaults to the game id if not set.
+
+```ini
+textdomain = mygame
+```
+
+### `aliases`
+
+A comma-separated list of legacy game IDs that this game supersedes. Worlds that reference any of these IDs will automatically load this game instead.
+
+```ini
+aliases = foo, bar
+```
+
+This is intended for cases where a game is fully renamed, including its directory name (game id). Existing worlds created with the old game id will continue to load correctly.
+
+## Real-world example
+
+The following is the `game.conf` used by the Luanti Development Test game:
+
+```ini game.conf
+title = Development Test
+description = Testing environment to help with testing the engine features of Luanti. It can also be helpful in mod development.
+first_mod = first_mod
+last_mod = last_mod
+```
+
+## Key reference summary
+
+| Key | Required | Description |
+|---|---|---|
+| `title` | Yes | Human-readable game name |
+| `description` | No | Short description for content tab |
+| `first_mod` | No | Mod loaded before all others |
+| `last_mod` | No | Mod loaded after all others |
+| `allowed_mapgens` | No | Whitelist of permitted map generators |
+| `disallowed_mapgens` | No | Blacklist of hidden map generators |
+| `default_mapgen` | No | Default map generator for new worlds |
+| `disallowed_mapgen_settings` | No | Mapgen settings hidden from players |
+| `disabled_settings` | No | Game-mode settings hidden from players |
+| `map_persistent` | No | Whether new worlds use persistent storage (default: `true`) |
+| `author` | No | ContentDB username |
+| `release` | No | Set by ContentDB only — do not edit |
+| `textdomain` | No | Textdomain for translating title/description |
+| `aliases` | No | Legacy game IDs this game replaces |

@@ -1,0 +1,405 @@
+---
+title: "Environment API"
+description: "Environment API: core.get_node, core.set_node, core.add_node, core.remove_node, core.get_meta, find_nodes_in_area, get_objects_in_area, time and day API."
+---
+
+## Overview
+
+The environment API provides functions to read and modify the game world: querying and setting nodes, accessing metadata, finding nodes and objects, and controlling in-game time.
+
+## Node manipulation
+
+### `core.set_node`
+
+```lua
+core.set_node(pos, node)
+```
+
+Sets the node at `pos`. Any existing metadata is deleted.
+
+<ParamField path="pos" type="vector" required>Node position.</ParamField>
+<ParamField path="node" type="table" required>
+  `{name=string, param1=number, param2=number}`. Omitted `param1`/`param2` default to `0`.
+
+  ```lua
+  core.set_node({x=0, y=10, z=0}, {name="default:wood"})
+  ```
+</ParamField>
+
+`core.add_node` is an alias for `core.set_node`.
+
+### `core.bulk_set_node`
+
+```lua
+core.bulk_set_node({pos1, pos2, pos3, ...}, node)
+```
+
+Sets the same node at multiple positions. Calls node callbacks. Faster than repeated `set_node` calls but still considerably slower than VoxelManip for large numbers of nodes.
+
+### `core.swap_node`
+
+```lua
+core.swap_node(pos, node)
+```
+
+Swaps the node at `pos` with `node`. Keeps existing metadata intact and does not call construction/destruction callbacks.
+
+### `core.bulk_swap_node`
+
+```lua
+core.bulk_swap_node({pos1, pos2, ...}, node)
+```
+
+Equivalent to `core.swap_node` but for multiple positions at once.
+
+### `core.remove_node`
+
+```lua
+core.remove_node(pos)
+```
+
+Removes the node at `pos` (equivalent to setting it to `"air"`, but faster).
+
+### `core.get_node`
+
+```lua
+local node = core.get_node(pos)
+```
+
+Returns the node at `pos` as `{name=string, param1=number, param2=number}`.
+
+<ResponseField name="return" type="table">
+  Never returns `nil`. Returns `{name="ignore", param1=0, param2=0}` for unloaded areas.
+</ResponseField>
+
+### `core.get_node_or_nil`
+
+```lua
+local node = core.get_node_or_nil(pos)
+```
+
+Same as `get_node` but returns `nil` for unloaded areas.
+
+### `core.get_node_raw`
+
+```lua
+local content_id, param1, param2, pos_ok = core.get_node_raw(x, y, z)
+```
+
+Low-level node getter. `pos_ok` is false if the area is unloaded.
+
+<ResponseField name="content_id" type="number">
+  Internal content ID. Map to names with `core.get_name_from_content_id()`.
+</ResponseField>
+
+## Light queries
+
+### `core.get_node_light`
+
+```lua
+local light = core.get_node_light(pos, timeofday)
+```
+
+<ParamField path="pos" type="vector" required>Position to measure light at.</ParamField>
+<ParamField path="timeofday" type="number">`nil` for current time, `0` for night, `0.5` for day.</ParamField>
+
+<ResponseField name="return" type="number | nil">
+  Light value 0–15, or `nil` if the map is not loaded at that position.
+</ResponseField>
+
+### `core.get_natural_light`
+
+```lua
+local light = core.get_natural_light(pos, timeofday)
+```
+
+Returns the sunlight or moonlight value at the position. Tests up to 203 nodes to trace sunlight.
+
+## Node metadata
+
+### `core.get_meta`
+
+```lua
+local meta = core.get_meta(pos)
+```
+
+Returns a `NodeMetaRef` for the node at `pos`. Use this to read and write per-node persistent data.
+
+```lua
+local meta = core.get_meta(pos)
+meta:set_string("owner", "player1")
+meta:set_int("count", 42)
+local owner = meta:get_string("owner")
+```
+
+See [Node Definitions — Node Metadata API](/api/nodes#node-metadata-api) for the full `NodeMetaRef` method list.
+
+## Node timer
+
+### `core.get_node_timer`
+
+```lua
+local timer = core.get_node_timer(pos)
+```
+
+Returns a `NodeTimerRef`. Used with `on_timer` in node definitions.
+
+```lua
+local timer = core.get_node_timer(pos)
+timer:start(5.0)  -- fires on_timer after 5 seconds
+```
+
+## Node search
+
+### `core.find_node_near`
+
+```lua
+local found_pos = core.find_node_near(pos, radius, nodenames, search_center)
+```
+
+Finds the nearest matching node within `radius` (maximum metric).
+
+<ParamField path="pos" type="vector" required>Center of the search.</ParamField>
+<ParamField path="radius" type="number" required>Search radius using maximum (Chebyshev) metric.</ParamField>
+<ParamField path="nodenames" type="string | table" required>Node name, group (`"group:tree"`), or list.</ParamField>
+<ParamField path="search_center" type="boolean">If true, also checks `pos` itself. Default: false.</ParamField>
+
+<ResponseField name="return" type="vector | nil">Position of found node or nil.</ResponseField>
+
+### `core.find_nodes_in_area`
+
+```lua
+local positions, counts = core.find_nodes_in_area(pos1, pos2, nodenames, grouped)
+```
+
+Finds all matching nodes in the axis-aligned box from `pos1` to `pos2`.
+
+<ParamField path="pos1" type="vector" required>Minimum corner.</ParamField>
+<ParamField path="pos2" type="vector" required>Maximum corner.</ParamField>
+<ParamField path="nodenames" type="string | table" required>Node names or groups.</ParamField>
+<ParamField path="grouped" type="boolean">
+  If true, returns a table indexed by node name containing lists of positions.
+  If false (default), returns all positions in a flat table plus a count table.
+</ParamField>
+
+<ResponseField name="return (ungrouped)" type="table, table">
+  `positions` = all matching positions; `counts` = `{nodename = count, ...}`.
+</ResponseField>
+
+<Note>Area volume is limited to 150,000,000 nodes.</Note>
+
+### `core.find_nodes_in_area_under_air`
+
+```lua
+local positions = core.find_nodes_in_area_under_air(pos1, pos2, nodenames)
+```
+
+Like `find_nodes_in_area`, but only returns positions that have air directly above them.
+
+### `core.find_nodes_with_meta`
+
+```lua
+local positions = core.find_nodes_with_meta(pos1, pos2)
+```
+
+Returns a table of positions of nodes that have metadata within the region.
+
+## Object queries
+
+### `core.get_objects_inside_radius`
+
+```lua
+local objects = core.get_objects_inside_radius(center, radius)
+```
+
+Returns a list of `ObjectRef`s within `radius` (Euclidean) of `center`.
+
+<Warning>Objects in the list may become invalid while iterating if other interactions happen. Prefer `core.objects_inside_radius`.</Warning>
+
+### `core.objects_inside_radius`
+
+```lua
+for obj in core.objects_inside_radius(center, radius) do
+    -- obj is guaranteed valid here
+end
+```
+
+Iterator version that skips invalid objects automatically.
+
+### `core.get_objects_in_area`
+
+```lua
+local objects = core.get_objects_in_area(min_pos, max_pos)
+```
+
+Returns a list of `ObjectRef`s in the box defined by `min_pos` and `max_pos`. Same warning as `get_objects_inside_radius`.
+
+### `core.objects_in_area`
+
+```lua
+for obj in core.objects_in_area(min_pos, max_pos) do
+    ...
+end
+```
+
+Safe iterator version.
+
+## Map area management
+
+### `core.load_area`
+
+```lua
+core.load_area(pos1, pos2)
+```
+
+Loads the mapblocks containing the area from `pos1` to `pos2`. Does not trigger map generation.
+
+### `core.emerge_area`
+
+```lua
+core.emerge_area(pos1, pos2, callback, param)
+```
+
+Queues mapblocks to be loaded or generated asynchronously. `callback` is called for each block:
+
+```lua
+function EmergeAreaCallback(blockpos, action, calls_remaining, param)
+    -- action is one of:
+    -- core.EMERGE_GENERATED, core.EMERGE_FROM_MEMORY,
+    -- core.EMERGE_FROM_DISK, core.EMERGE_CANCELLED, core.EMERGE_ERRORED
+end
+```
+
+### `core.delete_area`
+
+```lua
+core.delete_area(pos1, pos2)
+```
+
+Deletes all mapblocks in the area.
+
+### `core.clear_objects`
+
+```lua
+core.clear_objects({mode = "full"})  -- or mode = "quick"
+```
+
+Clears all objects in the environment.
+
+## Time and day API
+
+### `core.set_timeofday`
+
+```lua
+core.set_timeofday(val)
+```
+
+<ParamField path="val" type="number" required>
+  Time of day as a fraction from `0` (midnight) to `1`. `0.5` = midday.
+</ParamField>
+
+### `core.get_timeofday`
+
+```lua
+local time = core.get_timeofday()
+```
+
+<ResponseField name="return" type="number">Time of day in the range 0–1.</ResponseField>
+
+### `core.get_gametime`
+
+```lua
+local seconds = core.get_gametime()
+```
+
+Returns the total in-game time in seconds since the world was created. Returns `nil` before the first server step.
+
+### `core.get_day_count`
+
+```lua
+local days = core.get_day_count()
+```
+
+Returns the number of in-game days elapsed since world creation. Accounts for time changes.
+
+## Misc environment utilities
+
+### `core.spawn_falling_node`
+
+```lua
+local success, obj = core.spawn_falling_node(pos)
+```
+
+Converts the node at `pos` into a falling node entity. Returns `true` and the `ObjectRef` on success.
+
+### `core.place_node`
+
+```lua
+core.place_node(pos, node, placer)
+```
+
+Places a node with the same effects a player would cause.
+
+### `core.dig_node`
+
+```lua
+local success = core.dig_node(pos, digger)
+```
+
+Digs the node with the same effects a player would cause. Returns true on success.
+
+### `core.punch_node`
+
+```lua
+core.punch_node(pos, puncher)
+```
+
+Punches the node with the same effects a player would cause.
+
+### `core.get_spawn_level`
+
+```lua
+local y = core.get_spawn_level(x, z)
+```
+
+Returns a suitable spawn Y coordinate for the given (x, z), or `nil` if unsuitable.
+
+### `core.line_of_sight`
+
+```lua
+local visible, blocking_pos = core.line_of_sight(pos1, pos2)
+```
+
+Checks if anything other than air blocks the line from `pos1` to `pos2`. Returns false and the blocking position if obstructed.
+
+### `core.raycast`
+
+```lua
+local ray = core.raycast(pos1, pos2, objects, liquids, pointabilities)
+```
+
+Creates a `Raycast` object that can be iterated to find intersecting nodes and objects:
+
+```lua
+for pointed_thing in core.raycast(pos1, pos2) do
+    print(pointed_thing.type)
+end
+```
+
+### `core.find_path`
+
+```lua
+local path = core.find_path(pos1, pos2, searchdistance, max_jump, max_drop, algorithm)
+```
+
+Returns a table of positions forming a walkable path, or nil if no path exists.
+
+- `algorithm`: `"A*_noprefetch"` (default), `"A*"`, or `"Dijkstra"`.
+
+### Protection helpers
+
+```lua
+core.is_protected(pos, name)      -- returns boolean; override for custom protection
+core.is_area_protected(pos1, pos2, player_name, interval)  -- returns first protected pos or false
+core.record_protection_violation(pos, name)  -- trigger on_protection_violation callbacks
+```

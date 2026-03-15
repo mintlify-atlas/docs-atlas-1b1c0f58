@@ -1,0 +1,150 @@
+---
+title: "Android development"
+description: "Tips and tricks for developing and debugging Luanti on Android, including APK signing, logcat output, and asset rebuilding"
+---
+
+This page covers Android-specific workflows for Luanti development: signing APKs from CI, capturing debug output, and forcing asset regeneration during iterative development.
+
+<Info>
+  Luanti currently supports **Android 5.0 (API level 21)** and later. There is generally no reason to raise this minimum unless the NDK drops older API levels.
+</Info>
+
+## Supported Android version
+
+Luanti targets Android 5.0 (API 21) or later. You can check the [Google Play Console](https://play.google.com/console) to see what API levels the existing user base is running.
+
+## Signing a CI-produced APK
+
+The [GitHub Actions workflow](https://github.com/luanti-org/luanti/actions?query=workflow%3Aandroid+event%3Apush) automatically produces an unsigned APK for each architecture after each push. Before you can install one of these APKs on a device, you need to sign it.
+
+**Requirements:** Android SDK (specifically `build-tools`) and `adb`.
+
+<Steps>
+  <Step title="Sign the APK">
+    ```bash
+    .../android-sdk/build-tools/30.0.3/apksigner sign \
+      --ks ~/.android/debug.keystore \
+      app-arm64-v8a-release-unsigned.apk
+    ```
+
+    When prompted for a password, enter `android` (without quotes).
+
+    <Note>
+      The `~/.android/debug.keystore` file is generated the first time you build an Android app on your system. If you have never done so, Android Studio or the Gradle wrapper will create it automatically on first run.
+    </Note>
+  </Step>
+
+  <Step title="Install the APK onto your device">
+    Connect your Android device over USB with USB debugging enabled, then run:
+
+    ```bash
+    adb install -r -d ./app-arm64-v8a-release-unsigned.apk
+    ```
+
+    The `-r` flag reinstalls over an existing installation. The `-d` flag allows downgrading.
+  </Step>
+</Steps>
+
+## Capturing debug output
+
+When `debug.txt` does not contain enough information (for example, when debugging a crash or native exception), use `adb logcat` to capture the full log output:
+
+```bash
+adb logcat -s Luanti '*:F'
+```
+
+<Tip>
+  You can run this command **after** the app has crashed — Android keeps an internal log buffer that persists until the buffer fills up or the device reboots.
+</Tip>
+
+To clear the buffer before reproducing a crash:
+
+```bash
+adb logcat -c
+```
+
+### Example: segmentation fault
+
+A segfault in the native layer looks like this in logcat:
+
+```
+01-10 17:20:22.215 19308 20560 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 20560 (MinetestNativeT), pid 19308 (netest.minetest)
+01-10 17:20:22.287 20576 20576 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+01-10 17:20:22.287 20576 20576 F DEBUG   : Build fingerprint: '...'
+01-10 17:20:22.287 20576 20576 F DEBUG   : Revision: '4'
+01-10 17:20:22.287 20576 20576 F DEBUG   : ABI: 'arm64'
+01-10 17:20:22.288 20576 20576 F DEBUG   : Timestamp: 2024-01-10 17:20:22+0100
+01-10 17:20:22.288 20576 20576 F DEBUG   : pid: 19308, tid: 20560, name: MinetestNativeT  >>> net.minetest.minetest <<<
+01-10 17:20:22.288 20576 20576 F DEBUG   : uid: 10385
+01-10 17:20:22.288 20576 20576 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+```
+
+## Forcing asset regeneration
+
+When you edit builtin scripts, shaders, or other assets and your changes do not appear after building, you are likely hitting two issues:
+
+1. The build system only generates assets once.
+2. The app only re-extracts assets when the installed version number changes.
+
+<Steps>
+  <Step title="Clean the generated assets">
+    Force the build system to regenerate all assets:
+
+    ```bash
+    ./gradlew app:clean
+    ```
+  </Step>
+
+  <Step title="Reset the installed version record">
+    Tell the app it has never seen this version before:
+
+    ```bash
+    adb shell run-as net.minetest.minetest rm shared_prefs/MinetestSettings.xml
+    ```
+  </Step>
+
+  <Step title="Rebuild and reinstall">
+    Build and install the app as normal. Your asset changes should now be applied.
+
+    If the above steps do not work, you can also fully uninstall the app (note: this will delete all app data):
+
+    ```bash
+    adb shell pm uninstall net.minetest.minetest
+    ```
+  </Step>
+</Steps>
+
+## Building for Android
+
+The Android build uses Gradle. You need the Android NDK and SDK installed.
+
+<Tabs>
+  <Tab title="Debug build">
+    ```bash
+    ./gradlew app:assembleDebug
+    ```
+  </Tab>
+  <Tab title="Release build (all architectures)">
+    ```bash
+    ./gradlew app:assembleRelease
+    ```
+
+    This produces unsigned APKs for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` in `app/build/outputs/apk/release/`.
+  </Tab>
+</Tabs>
+
+## Docker-based development
+
+For development that does not require testing on a device, you can use Docker to build the server without installing any native tooling:
+
+```bash
+# Build the development image
+docker buildx build --target dev -t luanti-dev:0 .
+
+# Open an interactive container with the source mounted
+docker run -it \
+  --mount type=bind,source=/path/to/luanti,target=/luanti \
+  luanti-dev:0
+```
+
+See the [Docker documentation](https://docs.docker.com/) for more on bind mounts and container workflows.

@@ -1,0 +1,166 @@
+---
+title: "API Overview"
+description: "Introduction to the Luanti Lua modding API: the core namespace, Lua version, startup order, shared environment, and file paths."
+---
+
+## Introduction
+
+Luanti supports content and functionality added via Lua scripting in run-time loaded mods. Mods are self-contained bundles of scripts, textures, and other resources that are loaded by and interface with the engine.
+
+Mods run entirely on the server side. Definitions and media files are automatically transferred to the client.
+
+<Note>
+If you see a deficiency in the API, feel free to attempt to add the functionality in the engine and document it in the source.
+</Note>
+
+## The `core` namespace
+
+All engine API functions live in the `core` global table.
+
+```lua
+-- Both of these are equivalent
+core.log("action", "Hello!")
+minetest.log("action", "Hello!")  -- legacy alias, still works
+```
+
+<Warning>
+The namespace was formerly called `minetest` and was renamed to `core` when the project was renamed to Luanti. The alias `minetest` continues to exist so that old code does not break. The `core` alias has existed since version 0.4.10.
+</Warning>
+
+`core.env` is a deprecated `EnvRef` of the server environment. You can call any `core` function using the form `core.env:somefunction(...)` instead of `core.somefunction(...)`, but this is not recommended.
+
+## Lua version
+
+Luanti uses **LuaJIT** (which implements Lua 5.1) by default on most platforms. Compatibility with vanilla Lua 5.1 is maintained where possible.
+
+For further reading: [Programming in Lua](http://www.lua.org/pil/).
+
+## Startup and load order
+
+Mods are loaded during server startup from the mod load paths by executing `init.lua` in a **shared environment**. The `init.lua` of each mod should register everything it wants to register.
+
+After all mods finish loading, the engine caches media and resolves aliases. Subsequent execution depends entirely on Luanti calling registered callbacks.
+
+<Note>
+Call registration functions (`core.register_node`, `core.register_craft`, etc.) **only at load time** — i.e. in the top-level scope of your `init.lua`, not from inside callbacks or timers.
+</Note>
+
+### Mod load paths
+
+Mods are discovered in the following directories (relative to `path_share` / `path_user`):
+
+```
+games/<gameid>/mods/
+mods/
+worlds/<worldname>/worldmods/
+```
+
+### Mod directory structure
+
+```
+mods/
+└── modname/
+    ├── mod.conf          # mod metadata
+    ├── init.lua          # entry point (required)
+    ├── textures/
+    ├── sounds/
+    ├── models/
+    ├── locale/
+    └── media/
+```
+
+### `mod.conf` keys
+
+| Key | Description |
+|-----|-------------|
+| `name` | The mod name. Allows Luanti to determine the mod name even if the folder is wrongly named. |
+| `title` | Human-readable title. |
+| `description` | Description shown in the Mods tab. |
+| `depends` | Comma-separated list of required dependencies. |
+| `optional_depends` | Comma-separated list of optional dependencies. |
+| `author` | The author's ContentDB username. |
+| `textdomain` | Textdomain for translating title and description. Defaults to modname. |
+
+## Paths
+
+Luanti stores files in two root paths:
+
+| Path | Description |
+|------|-------------|
+| `path_share` | Possibly read-only content: engine data, games, and mods. |
+| `path_user` | User-installed mods, games, worlds, and settings. |
+
+On a local build (`RUN_IN_PLACE=1`) both paths point to the build directory. On system-wide Linux installs, `path_share` is typically `/usr/share/minetest` and `path_user` is `~/.minetest`.
+
+### Useful path API functions
+
+```lua
+core.get_modpath(modname)   -- returns absolute path to the named mod's directory
+core.get_worldpath()        -- returns absolute path to current world
+core.get_gamepath()         -- returns path to the current game
+```
+
+See the [Utility Functions](/api/utility) page for a full list.
+
+## Naming conventions
+
+All registered names should follow the format `modname:whatever`, where `whatever` may only contain `a-zA-Z0-9_`.
+
+```lua
+core.register_node("mymod:mynode", { ... })
+```
+
+Prefix a name with `:` to override an existing registration:
+
+```lua
+core.register_node(":mymod:mynode", { ... })  -- overrides mymod:mynode
+```
+
+## Shared environment
+
+All mods share a single Lua environment. You can communicate between mods by reading and writing globals, but by convention mod-specific globals should be stored in a table named after the mod:
+
+```lua
+-- In mymod/init.lua
+mymod = {}
+
+function mymod.do_something()
+    -- ...
+end
+```
+
+## Global tables
+
+The engine exposes several read-only global tables that map registered names to their definitions:
+
+| Table | Contents |
+|-------|----------|
+| `core.registered_nodes` | All registered node definitions |
+| `core.registered_craftitems` | All registered craft item definitions |
+| `core.registered_tools` | All registered tool definitions |
+| `core.registered_items` | All registered items (union of the above) |
+| `core.registered_entities` | All registered entity prototypes |
+| `core.registered_biomes` | All registered biome definitions |
+| `core.registered_ores` | All registered ore definitions |
+| `core.registered_decorations` | All registered decoration definitions |
+| `core.registered_aliases` | All registered aliases |
+| `core.registered_chatcommands` | All registered chat commands |
+| `core.registered_abms` | List of ABM definitions |
+| `core.registered_lbms` | List of LBM definitions |
+
+## Additional resources
+
+<CardGroup cols={2}>
+  <Card title="Luanti official site" href="http://www.luanti.org/">
+    The main Luanti project website.
+  </Card>
+  <Card title="Luanti docs" href="https://docs.luanti.org/">
+    Additional documentation.
+  </Card>
+  <Card title="Modding Book" href="https://rubenwardy.com/minetest_modding_book/">
+    Unofficial Luanti Modding Book by rubenwardy.
+  </Card>
+  <Card title="Modding tools" href="https://github.com/luanti-org/modtools">
+    Official modding utility scripts.
+  </Card>
+</CardGroup>

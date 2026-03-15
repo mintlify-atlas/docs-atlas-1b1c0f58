@@ -1,0 +1,225 @@
+---
+title: "Sounds"
+description: "Sound system in Luanti: SimpleSoundSpec, sound groups, playing and stopping sounds, positional audio, and built-in sound events."
+---
+
+Luanti uses OpenAL for audio. All sound files must be in **Ogg Vorbis** (`.ogg`) format. For positional (3D) sound, files must be single-channel (mono). Stereo files play non-positionally.
+
+## File naming
+
+Sound files should be prefixed with the mod name:
+
+```
+foomod_foosound.ogg
+```
+
+## Sound groups
+
+A sound group is a set of files sharing the same base name with optional numeric suffixes:
+
+```
+foomod_foosound.ogg
+foomod_foosound.0.ogg
+foomod_foosound.1.ogg
+...
+foomod_foosound.9.ogg
+```
+
+When a sound group is played, one file is chosen at random. Sound files are referred to by the group name (without the suffix and extension).
+
+## SimpleSoundSpec
+
+`SimpleSoundSpec` specifies a sound name and optional playback parameters. It can be a string or table:
+
+<Tabs>
+  <Tab title="String form">
+    ```lua
+    "default_place_node"     -- plays the sound group
+    ""                       -- no sound
+    ```
+  </Tab>
+  <Tab title="Table form">
+    ```lua
+    {
+        name  = "default_place_node",
+        gain  = 0.5,    -- volume (default 1.0; max effective gain is 1.0)
+        pitch = 1.1,    -- pitch multiplier (default 1.0; 2.0 = +12 semitones)
+        fade  = 0.0,    -- fade-in gain per second (default 0.0 = no fade)
+    }
+    ```
+  </Tab>
+</Tabs>
+
+**Examples:**
+
+```lua
+""                                                    -- no sound
+{}                                                    -- no sound
+"default_place_node"                                  -- 100% volume
+{name = "default_place_node"}
+{name = "default_place_node", gain = 0.5}             -- 50% volume
+{name = "default_place_node", gain = 0.9, pitch = 1.1}
+```
+
+## Sound parameter table
+
+Used to control how `core.sound_play` plays a sound:
+
+```lua
+{
+    gain       = 1.0,           -- volume multiplier (scales SimpleSoundSpec gain)
+    pitch      = 1.0,           -- overwrites SimpleSoundSpec pitch
+    fade       = 0.0,           -- overwrites SimpleSoundSpec fade
+    start_time = 0.0,           -- start offset in seconds (negative = from end)
+    loop       = false,         -- loop the sound
+
+    -- Positional options (one of pos or object, not both):
+    pos        = {x=1, y=2, z=3},
+    object     = <ObjectRef>,
+    max_hear_distance = 32,     -- max radius in nodes (requires pos or object)
+
+    -- Player filtering (one of to_player or exclude_player, not both):
+    to_player      = "playername",   -- play only for this player
+    exclude_player = "playername",   -- play for everyone except this player
+}
+```
+
+## Playing sounds
+
+```lua
+-- Locationless sound for all players
+local handle = core.sound_play("mymod_ambient", {
+    gain = 0.8,
+})
+
+-- Positional sound
+local handle = core.sound_play("mymod_explosion", {
+    pos = {x=100, y=64, z=-50},
+    gain = 1.0,
+    max_hear_distance = 64,
+})
+
+-- Attached to an object, looping
+local handle = core.sound_play("mymod_engine", {
+    object = entity.object,
+    loop   = true,
+    gain   = 0.5,
+})
+
+-- Only for one player
+local handle = core.sound_play("mymod_pickup", {
+    to_player = player:get_player_name(),
+    gain = 1.0,
+})
+
+-- Start 5 seconds into the file
+local handle = core.sound_play("mymod_music", {
+    to_player  = player:get_player_name(),
+    start_time = 5.0,
+    loop       = true,
+})
+```
+
+## Stopping and fading sounds
+
+```lua
+-- Stop immediately
+core.sound_stop(handle)
+handle:stop()  -- equivalent method syntax
+
+-- Fade out
+core.sound_fade(handle, -0.5, 0.0)  -- decrease gain by 0.5/sec until 0
+handle:fade(-0.5, 0.0)
+
+-- Fade in
+core.sound_fade(handle, 0.5, 1.0)   -- increase gain by 0.5/sec until 1.0
+```
+
+The `step` parameter is the rate of gain change per second. Negative step fades out, positive step fades in. `gain` is the target gain value.
+
+## Node sounds
+
+Node definitions accept a `sounds` table specifying sounds for common interactions:
+
+```lua
+core.register_node("mymod:stone", {
+    sounds = {
+        footstep    = {name = "default_hard_footstep", gain = 0.5},
+        dig         = "__group",   -- use "default_dig_<fastest_group>.ogg"
+        dug         = {name = "default_dug_node", gain = 1.0},
+        place       = {name = "default_place_node", gain = 1.0},
+        place_failed= {name = "default_place_node_failed"},
+        fall        = {name = "default_node_fall"},
+    },
+})
+```
+
+Setting `dig = "__group"` plays `default_dig_<groupname>.ogg` where `<groupname>` is the fastest-digging group of the wielded item.
+
+## Item sounds
+
+Item definitions accept a `sound` table:
+
+```lua
+core.register_tool("mymod:sword", {
+    sound = {
+        breaks         = {name = "default_tool_breaks"},
+        punch_use      = {name = "default_punch", gain = 0.5},
+        punch_use_air  = {name = "default_punch", gain = 0.2},
+    },
+})
+```
+
+## Special built-in sound groups
+
+These are automatically played by the engine when provided:
+
+| Sound group | When played |
+|------------|-------------|
+| `player_damage` | Local player takes damage (gain 0.5) |
+| `player_falling_damage` | Local player takes fall damage (gain 0.5) |
+| `player_jump` | Local player jumps |
+| `default_dig_<groupname>` | Digging a node (see above) |
+
+## Client-side sounds (CSM)
+
+Client-side mods use the same `core.sound_play` API:
+
+```lua
+-- Play locationless (no object attachment in CSM)
+local handle = core.sound_play("mymod_beep", {
+    gain = 1.0,
+    loop = false,
+})
+
+-- Stop or fade
+handle:stop()
+handle:fade(-1.0, 0.0)
+```
+
+<Warning>
+  In client-side mods, connecting sounds to objects is not implemented. Sounds must be locationless or positional by `pos` only.
+</Warning>
+
+## Looped ambient sounds example
+
+```lua
+local ambient_sounds = {}
+
+core.register_on_joinplayer(function(player)
+    local name = player:get_player_name()
+    ambient_sounds[name] = core.sound_play("mymod_ambient_wind", {
+        to_player = name,
+        loop      = true,
+        gain      = 0.3,
+    })
+end)
+
+core.register_on_leaveplayer(function(player)
+    local name = player:get_player_name()
+    if ambient_sounds[name] then
+        core.sound_stop(ambient_sounds[name])
+        ambient_sounds[name] = nil
+    end
+end)
+```

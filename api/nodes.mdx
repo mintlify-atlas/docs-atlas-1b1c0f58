@@ -1,0 +1,398 @@
+---
+title: "Node Definitions"
+description: "Complete reference for node definition fields: drawtype, tiles, groups, paramtype, node_box, selection_box, collision_box, callbacks, and metadata API."
+---
+
+## Overview
+
+Nodes are the fundamental cubic units of the voxel world. A node definition specifies every aspect of how a node looks, behaves, and reacts to the environment.
+
+Nodes are registered with `core.register_node(name, nodedef)`. The definition table accepts all [item definition fields](/api/items) plus the node-specific fields listed on this page.
+
+## Drawtype
+
+<ParamField path="drawtype" type="string" default="normal">
+  Controls the visual appearance of the node.
+
+  <Expandable title="Available drawtypes">
+    | Value | Description |
+    |-------|-------------|
+    | `normal` | A standard node-sized cube. |
+    | `airlike` | Invisible, uses no texture. |
+    | `liquid` | Cubic source node for a liquid. |
+    | `flowingliquid` | Flowing version of a liquid with variable height. |
+    | `glasslike` | Only external faces are visible; for partially-transparent nodes. |
+    | `glasslike_framed` | Connects adjacent nodes into a framed volume. |
+    | `glasslike_framed_optional` | Switches between `normal` and `glasslike_framed` per user setting. |
+    | `allfaces` | All faces visible, including inner faces of other nodes. |
+    | `allfaces_optional` | Switches between `normal`, `glasslike`, `allfaces` (often used for leaves). |
+    | `torchlike` | Single vertical texture, orientation from `wallmounted` param2. |
+    | `signlike` | Flat texture mounted against a surface. |
+    | `plantlike` | Two crossing vertical textures (like grass or flowers). |
+    | `firelike` | 6-texture flame appearance above a flat surface. |
+    | `fencelike` | 3D fence model that connects to adjacent fences. |
+    | `raillike` | Track that auto-connects to adjacent rail nodes. |
+    | `nodebox` | Arbitrary box shapes; see [Node boxes](#node-boxes). |
+    | `mesh` | Uses a model file. |
+    | `plantlike_rooted` | Underwater plant with a base cube and plantlike extension. |
+  </Expandable>
+</ParamField>
+
+## Textures and tiles
+
+<ParamField path="tiles" type="table">
+  Textures for node faces in the order: `+Y`, `-Y`, `+X`, `-X`, `+Z`, `-Z`.
+  The list can be shortened; the last specified tile is repeated for the remaining faces.
+
+  Each entry can be:
+  - A string: `"image.png"`
+  - A table: `{name="image.png", animation={...}, backface_culling=true, align_style="node"}`
+  - A table with color: `{name="image.png", color=ColorSpec}`
+</ParamField>
+
+<ParamField path="overlay_tiles" type="table">
+  Same format as `tiles`. These textures are drawn on top of the base tiles. Useful for colorizing only parts of a texture.
+</ParamField>
+
+<ParamField path="special_tiles" type="table">
+  Special textures used by certain drawtypes (e.g. the flow texture on `flowingliquid`).
+</ParamField>
+
+<ParamField path="visual_scale" type="number" default="1.0">
+  Scale multiplier for drawtypes: `plantlike`, `signlike`, `torchlike`, `firelike`, `mesh`, `nodebox`, `allfaces`.
+</ParamField>
+
+## Groups
+
+<ParamField path="groups" type="table">
+  A key-value table of group memberships. Keys are group names, values are integer ratings.
+
+  ```lua
+  groups = {cracky = 3, stone = 1}
+  ```
+
+  Groups control dig speed, drops, and ABM targeting. Use `1` when the rating is not meaningful.
+
+  <Expandable title="Common groups">
+    | Group | Meaning |
+    |-------|---------|
+    | `cracky` | How easily mined by a pickaxe (1=hard, 3=easy) |
+    | `crumbly` | How easily mined by a shovel |
+    | `choppy` | How easily mined by an axe |
+    | `snappy` | How easily mined by shears/sword |
+    | `oddly_breakable_by_hand` | Can be broken by hand |
+    | `dig_immediate` | Broken instantly (3 = faster than 2) |
+    | `soil` | Can have saplings/grass placed on top |
+    | `water` | Is a liquid water-type node |
+    | `falling_node` | Falls when unsupported |
+    | `attached_node` | Removed when supporting node is removed |
+    | `disable_repair` | Tool cannot be repaired in crafting |
+  </Expandable>
+</ParamField>
+
+## Paramtype fields
+
+<ParamField path="paramtype" type="string" default="none">
+  Determines what `param1` stores.
+
+  | Value | `param1` meaning |
+  |-------|------------------|
+  | `none` | Unused |
+  | `light` | Light level (0–15) |
+</ParamField>
+
+<ParamField path="paramtype2" type="string" default="none">
+  Determines what `param2` stores.
+
+  <Expandable title="paramtype2 values">
+    | Value | `param2` meaning |
+    |-------|------------------|
+    | `none` | Unused |
+    | `facedir` | Rotation (0–23 using face and axis) |
+    | `4dir` | 4-direction rotation (0–3) |
+    | `wallmounted` | Which face the node is attached to (0–5) |
+    | `leveled` | Height of a leveled nodebox |
+    | `degrotate` | Rotation in degrees around Y axis |
+    | `meshoptions` | Plantlike mesh options (bitfield) |
+    | `color` | Hardware colorization index |
+    | `colorfacedir` | Combined color + facedir |
+    | `color4dir` | Combined color + 4dir |
+    | `colorwallmounted` | Combined color + wallmounted |
+    | `glasslikeframed` | Glasslike framed options |
+    | `colordegrotate` | Combined color + degrotate |
+  </Expandable>
+</ParamField>
+
+<ParamField path="place_param2" type="number" default="0">
+  The value set in `param2` when a player places this node.
+</ParamField>
+
+## Node boxes
+
+Used when `drawtype = "nodebox"`, and also for `selection_box` and `collision_box`.
+
+<ParamField path="node_box" type="table">
+  Defines the shape of the node.
+
+  <Expandable title="Box types">
+    ```lua
+    -- A normal full cube (default)
+    {type = "regular"}
+
+    -- One or more fixed boxes
+    {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, 0.5, 0.5}}
+    -- Or multiple boxes:
+    {type = "fixed", fixed = {{box1}, {box2}, ...}}
+
+    -- Variable-height box (used with param2 = "leveled")
+    {type = "leveled", fixed = {box}}
+
+    -- Wallmounted box
+    {
+        type = "wallmounted",
+        wall_top    = {box},
+        wall_bottom = {box},
+        wall_side   = {box},
+    }
+
+    -- Connected nodebox (connects to neighbors)
+    {
+        type = "connected",
+        fixed = {box},
+        connect_top    = {box},
+        connect_bottom = {box},
+        connect_front  = {box},
+        connect_back   = {box},
+        connect_left   = {box},
+        connect_right  = {box},
+    }
+    ```
+
+    A box is `{x1, y1, z1, x2, y2, z2}` in node coordinates. Keep each value within ±1.45 to avoid collision issues.
+  </Expandable>
+</ParamField>
+
+<ParamField path="selection_box" type="table">
+  Custom selection box. Uses the same format as `node_box`. If nil and `drawtype = "nodebox"`, the `node_box` is used.
+</ParamField>
+
+<ParamField path="collision_box" type="table">
+  Custom collision box. Uses the same format as `node_box`.
+</ParamField>
+
+## Physical properties
+
+<ParamField path="walkable" type="boolean" default="true">
+  If true, objects collide with this node.
+</ParamField>
+
+<ParamField path="pointable" type="boolean | string" default="true">
+  `true` if pointable, `false` to be pointed through, or `"blocking"` if pointable but not selectable.
+</ParamField>
+
+<ParamField path="diggable" type="boolean" default="true">
+  If false, the node can never be dug.
+</ParamField>
+
+<ParamField path="climbable" type="boolean" default="false">
+  If true, the node can be climbed like a ladder.
+</ParamField>
+
+<ParamField path="buildable_to" type="boolean" default="false">
+  If true, placing another node replaces this one.
+</ParamField>
+
+<ParamField path="is_ground_content" type="boolean" default="true">
+  If false, caves and dungeons will not carve through this node.
+</ParamField>
+
+<ParamField path="sunlight_propagates" type="boolean" default="false">
+  If true, sunlight passes through this node infinitely.
+</ParamField>
+
+<ParamField path="damage_per_second" type="number" default="0">
+  Damage inflicted per second on players inside this node.
+</ParamField>
+
+<ParamField path="drowning" type="number" default="0">
+  Damage per tick while the player has no air bubbles remaining.
+</ParamField>
+
+<ParamField path="light_source" type="number" default="0">
+  Light level emitted by the node (0–14, or `core.LIGHT_MAX` for maximum).
+</ParamField>
+
+## Liquid fields
+
+<ParamField path="liquidtype" type="string" default="none">
+  `"none"`, `"source"`, or `"flowing"`. If source or flowing, `liquid_alternative_flowing` and `liquid_alternative_source` must be set.
+</ParamField>
+
+<ParamField path="liquid_alternative_flowing" type="string">
+  Name of the flowing liquid node counterpart.
+</ParamField>
+
+<ParamField path="liquid_alternative_source" type="string">
+  Name of the source liquid node counterpart.
+</ParamField>
+
+<ParamField path="liquid_viscosity" type="number" default="0">
+  Speed at which the liquid spreads (0 = fastest, 7 = slowest).
+</ParamField>
+
+<ParamField path="liquid_renewable" type="boolean" default="true">
+  If true, placing two or more sources nearby creates a new source node.
+</ParamField>
+
+<ParamField path="liquid_range" type="number" default="8">
+  Maximum spread distance on flat land (max 8; set 0 to disable flow).
+</ParamField>
+
+## Node callbacks
+
+### Construction and destruction
+
+<ParamField path="on_construct" type="function(pos)">
+  Called after the node is added to the world. Can set metadata. Not called for bulk placement (schematics, VoxelManip).
+
+  ```lua
+  on_construct = function(pos)
+      local meta = core.get_meta(pos)
+      meta:set_string("infotext", "My chest")
+      meta:get_inventory():set_size("main", 32)
+  end
+  ```
+</ParamField>
+
+<ParamField path="on_destruct" type="function(pos)">
+  Called before the node is removed. Not called for bulk placement.
+</ParamField>
+
+<ParamField path="after_destruct" type="function(pos, oldnode)">
+  Called after the node is removed.
+</ParamField>
+
+<ParamField path="after_place_node" type="function(pos, placer, itemstack, pointed_thing)">
+  Called after construction when placed via `core.item_place_node` or `core.place_node`. Return true to keep the item in the player's inventory (don't consume it).
+</ParamField>
+
+<ParamField path="after_dig_node" type="function(pos, oldnode, oldmetadata, digger)">
+  Called after the node is dug via `core.node_dig` or `core.dig_node`.
+</ParamField>
+
+<ParamField path="can_dig" type="function(pos, player) -> boolean">
+  Return false to prevent digging.
+</ParamField>
+
+### Interaction callbacks
+
+<ParamField path="on_rightclick" type="function(pos, node, clicker, itemstack, pointed_thing)">
+  Called when a player uses the place/use key while pointing at the node. Must return the leftover itemstack.
+</ParamField>
+
+<ParamField path="on_punch" type="function(pos, node, puncher, pointed_thing)">
+  Called when the node is punched. Default: `core.node_punch`.
+</ParamField>
+
+<ParamField path="on_dig" type="function(pos, node, digger)">
+  Called when the node is dug. Default: `core.node_dig`. Return true if digging succeeded.
+</ParamField>
+
+<ParamField path="on_timer" type="function(pos, elapsed, node, timeout)">
+  Called by node timers (see `core.get_node_timer`). Return true to restart the timer.
+</ParamField>
+
+<ParamField path="on_receive_fields" type="function(pos, formname, fields, sender)">
+  Called when a node metadata formspec is submitted.
+</ParamField>
+
+<ParamField path="on_flood" type="function(pos, oldnode, newnode)">
+  Called when a liquid is about to flood this node (requires `floodable = true`). Return true to prevent flooding.
+</ParamField>
+
+### Inventory callbacks
+
+```lua
+allow_metadata_inventory_move = function(pos, from_list, from_index,
+                                         to_list, to_index, count, player)
+-- Return the number of items allowed to move.
+
+allow_metadata_inventory_put = function(pos, listname, index, stack, player)
+-- Return number of items allowed to put. -1 = allow without modifying destination.
+
+allow_metadata_inventory_take = function(pos, listname, index, stack, player)
+-- Return number of items allowed to take. -1 = allow without modifying source.
+
+on_metadata_inventory_move = function(pos, from_list, from_index,
+                                      to_list, to_index, count, player)
+on_metadata_inventory_put = function(pos, listname, index, stack, player)
+on_metadata_inventory_take = function(pos, listname, index, stack, player)
+-- Called after the action. No return value.
+```
+
+## Node metadata API
+
+Metadata is persistent key-value storage attached to a specific node position.
+
+```lua
+local meta = core.get_meta(pos)
+```
+
+<ResponseField name="meta:set_string(key, value)" type="void">
+  Store a string value. Setting `value = ""` deletes the key.
+</ResponseField>
+<ResponseField name="meta:get_string(key)" type="string">
+  Returns `""` if key not present.
+</ResponseField>
+<ResponseField name="meta:set_int(key, value)" type="void">
+  Store an integer.
+</ResponseField>
+<ResponseField name="meta:get_int(key)" type="number">
+  Returns `0` if key not present.
+</ResponseField>
+<ResponseField name="meta:set_float(key, value)" type="void">
+  Store a 64-bit float.
+</ResponseField>
+<ResponseField name="meta:get_float(key)" type="number">
+  Returns `0` if key not present.
+</ResponseField>
+<ResponseField name="meta:get_inventory()" type="InvRef">
+  Returns the node's inventory reference.
+</ResponseField>
+<ResponseField name="meta:mark_as_private(name)" type="void">
+  Mark specific keys as private (not sent to clients).
+</ResponseField>
+
+```lua
+-- Example: chest node with metadata
+core.register_node("mymod:chest", {
+    description = "Chest",
+    tiles = {"mymod_chest_top.png", "mymod_chest_side.png"},
+    groups = {choppy = 2},
+    on_construct = function(pos)
+        local meta = core.get_meta(pos)
+        meta:set_string("infotext", "Chest")
+        local inv = meta:get_inventory()
+        inv:set_size("main", 8*4)
+    end,
+    on_rightclick = function(pos, node, clicker, itemstack, pointed_thing)
+        core.show_formspec(clicker:get_player_name(), "mymod:chest",
+            "size[8,9]" ..
+            "list[nodemeta:" .. pos.x .. "," .. pos.y .. "," .. pos.z .. ";main;0,0;8,4;]" ..
+            "list[current_player;main;0,5;8,4;]"
+        )
+        return itemstack
+    end,
+})
+```
+
+## Node timer API
+
+```lua
+local timer = core.get_node_timer(pos)
+timer:start(timeout)       -- start timer, fires after `timeout` seconds
+timer:stop()               -- stop the timer
+timer:get_timeout()        -- returns current timeout (0 = inactive)
+timer:get_elapsed()        -- returns elapsed time since start
+timer:is_started()         -- returns boolean
+```

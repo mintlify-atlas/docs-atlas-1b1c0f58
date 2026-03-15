@@ -1,0 +1,128 @@
+---
+title: "Server setup"
+description: "Set up a dedicated Luanti server on Linux or Windows."
+---
+
+Luanti ships a headless dedicated server binary (`luantiserver` / `luantiserver.exe`) that can be built separately from the client. This page covers the steps to get a server running.
+
+## Build or install the server
+
+<Tabs>
+  <Tab title="Compile from source">
+    Pass `-DBUILD_SERVER=TRUE -DBUILD_CLIENT=FALSE` when configuring CMake:
+
+    ```bash
+    cmake . -DBUILD_SERVER=TRUE -DBUILD_CLIENT=FALSE -DRUN_IN_PLACE=TRUE
+    make -j$(nproc)
+    ```
+
+    The server binary will be at `./bin/luantiserver`.
+  </Tab>
+  <Tab title="Package manager (Linux)">
+    Many distributions provide a separate server package:
+
+    ```bash
+    # Debian / Ubuntu
+    sudo apt install luanti-server
+
+    # Fedora
+    sudo dnf install luanti-server
+    ```
+  </Tab>
+  <Tab title="Docker">
+    See the [Docker guide](/server/docker) for running the official container image.
+  </Tab>
+</Tabs>
+
+## Create a world
+
+Before starting the server you should create a world directory. You can do this by running the client and creating a world through the GUI, or by starting the server and letting it auto-generate one.
+
+Worlds are stored in `user/worlds/<world-name>/`.
+
+## Start the server
+
+```bash
+./bin/luantiserver --world /path/to/world --port 30000
+```
+
+Common startup flags:
+
+| Flag | Description |
+|------|-------------|
+| `--world <path>` | Path to the world directory |
+| `--port <port>` | UDP port to listen on (default: `30000`) |
+| `--config <path>` | Path to a configuration file |
+| `--gameid <id>` | Game ID to use when creating a new world |
+| `--terminal` | Enable the interactive server terminal (requires ncurses) |
+| `--run-unittests` | Run unit tests and exit |
+
+For the full list of options run:
+
+```bash
+./bin/luantiserver --help
+```
+
+## Open firewall port
+
+Luanti uses UDP port **30000** by default. Open this port on your firewall:
+
+<Tabs>
+  <Tab title="ufw (Ubuntu / Debian)">
+    ```bash
+    sudo ufw allow 30000/udp
+    ```
+  </Tab>
+  <Tab title="firewalld (Fedora / RHEL)">
+    ```bash
+    sudo firewall-cmd --add-port=30000/udp --permanent
+    sudo firewall-cmd --reload
+    ```
+  </Tab>
+  <Tab title="iptables">
+    ```bash
+    sudo iptables -A INPUT -p udp --dport 30000 -j ACCEPT
+    ```
+  </Tab>
+</Tabs>
+
+## Run as a systemd service
+
+To keep the server running across reboots, create a systemd unit file:
+
+```ini
+# /etc/systemd/system/luanti.service
+[Unit]
+Description=Luanti dedicated server
+After=network.target
+
+[Service]
+Type=simple
+User=luanti
+ExecStart=/usr/bin/luantiserver --world /home/luanti/world --port 30000 --config /etc/luanti/minetest.conf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and start the service:
+
+```bash
+sudo systemctl enable --now luanti
+```
+
+<Note>
+  Run the server as a dedicated non-root user (e.g. `luanti`) and keep the world directory owned by that user.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/server/configuration">
+    Tune server name, player limits, map backends, and security settings.
+  </Card>
+  <Card title="Docker" icon="docker" href="/server/docker">
+    Run the server as a Docker container with persistent volumes.
+  </Card>
+</CardGroup>

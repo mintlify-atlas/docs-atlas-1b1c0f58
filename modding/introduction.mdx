@@ -1,0 +1,131 @@
+---
+title: "Introduction to Modding"
+description: "What mods are, what you can do with them, and an overview of the Luanti Lua API."
+---
+
+Luanti mods extend and modify the game world using Lua scripts. A mod is a self-contained collection of scripts, textures, sounds, and other assets that is loaded by the engine at server startup and interfaces with the game through a rich Lua API.
+
+<Note>
+The Lua API namespace was renamed from `minetest` to `core` when the engine was renamed to Luanti. The old `minetest` name still works as an alias so existing code is not broken, but all new code should use `core`.
+</Note>
+
+## What is a mod?
+
+A mod is a directory that Luanti loads from one of several search paths. It can:
+
+- Register new nodes, items, tools, and entities
+- Define crafting recipes
+- Respond to player and world events through callbacks
+- Modify physics, inventories, and HUD elements
+- Generate custom map structures
+- Add chat commands and privileges
+- Play sounds and display formspec GUIs
+
+Mods run exclusively on the **server side**. Definition tables and media files (textures, sounds, models) are transferred to connected clients automatically.
+
+## Mod load paths
+
+Luanti looks for mods in these locations, checked in order:
+
+| Path | Purpose |
+|------|----------|
+| `games/<gameid>/mods/` | Mods bundled with a game |
+| `mods/` | Global user-installed mods |
+| `worlds/<worldname>/worldmods/` | World-specific mods |
+
+## Startup and execution
+
+At server startup, each mod's `init.lua` is executed in a shared Lua environment. The script should register all nodes, items, crafts, callbacks, and other definitions. After load time, the engine drives execution entirely through registered callbacks — there is no game loop you control directly.
+
+```lua
+-- init.lua runs once at startup
+core.log("action", "My mod is loading")
+
+-- Register things here...
+
+-- Callbacks are invoked later by the engine
+core.register_on_joinplayer(function(player)
+    core.chat_send_player(player:get_player_name(), "Welcome!")
+end)
+```
+
+<Warning>
+Never call registration functions outside of load time (i.e. from inside a callback). All `core.register_*` calls must happen during the initial execution of `init.lua`.
+</Warning>
+
+## Naming conventions
+
+All registered names follow the pattern `modname:identifier`:
+
+```
+modname:<whatever>
+```
+
+The `<whatever>` part may contain only `a-zA-Z0-9_`. This prevents collisions between mods and is enforced by the mod loader.
+
+To override another mod's registration, prefix the name with `:`:
+
+```lua
+-- Override experimental:tnt (requires experimental as a dependency)
+core.register_node(":experimental:tnt", { ... })
+```
+
+## Core API areas
+
+<CardGroup cols={2}>
+  <Card title="Nodes & World" icon="cube">
+    Register nodes, query and modify the map, run ABMs and LBMs on active blocks.
+  </Card>
+  <Card title="Items & Crafting" icon="hammer">
+    Register tools, craft items, and define shaped, shapeless, cooking, and fuel recipes.
+  </Card>
+  <Card title="Players & Entities" icon="user">
+    Access `ObjectRef` for players and Lua entities, manage inventories and privileges.
+  </Card>
+  <Card title="UI & Media" icon="image">
+    Build formspec GUIs, add HUD elements, play positional sounds, and display chat.
+  </Card>
+</CardGroup>
+
+## Key global functions
+
+| Function | Description |
+|----------|-------------|
+| `core.register_node(name, def)` | Register a new node type |
+| `core.register_craftitem(name, def)` | Register a craft item |
+| `core.register_tool(name, def)` | Register a tool |
+| `core.register_craft(recipe)` | Register a crafting recipe |
+| `core.register_on_joinplayer(func)` | Callback: player joins |
+| `core.register_on_leaveplayer(func)` | Callback: player leaves |
+| `core.register_globalstep(func)` | Callback: every server step (~0.1 s) |
+| `core.get_node(pos)` | Read a node from the map |
+| `core.set_node(pos, node)` | Write a node to the map |
+| `core.get_meta(pos)` | Get node metadata reference |
+| `core.log([level,] text)` | Write to the server log |
+| `core.chat_send_all(text)` | Send chat to all players |
+
+## Lua version
+
+Luanti uses **LuaJIT** (Lua 5.1 compatible). Standard libraries such as `math`, `string`, `table`, and `io` are available. The engine adds the `core` (and `minetest`) global namespace.
+
+<Tip>
+The unofficial Luanti Modding Book by rubenwardy is an excellent companion resource: https://rubenwardy.com/minetest_modding_book/
+</Tip>
+
+## Registered definition tables
+
+After load time, every registration is stored in a global table:
+
+```lua
+core.registered_nodes    -- all registered nodes
+core.registered_items    -- all registered items (nodes + tools + craftitems)
+core.registered_tools    -- all registered tools
+core.registered_craftitems
+```
+
+Always check for existence before accessing fields, because a mod referenced in a save file may have been removed:
+
+```lua
+local def = core.registered_nodes[nodename]
+local drawtype = def and def.drawtype
+```

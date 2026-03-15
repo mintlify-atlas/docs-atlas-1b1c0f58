@@ -1,0 +1,89 @@
+---
+title: "Compiling on Windows"
+description: "Build Luanti from source on Windows using MSVC and vcpkg."
+---
+
+## Requirements
+
+- [Visual Studio 2015 or newer](https://visualstudio.microsoft.com)
+- [CMake](https://cmake.org/download/)
+- [vcpkg](https://github.com/Microsoft/vcpkg)
+- [Git](https://git-scm.com/downloads)
+
+## Install dependencies with vcpkg
+
+It is strongly recommended to use vcpkg as the package manager. After you have successfully built vcpkg, install the required libraries:
+
+```powershell
+vcpkg install zlib zstd curl[ssl] openal-soft libvorbis libogg libjpeg-turbo \
+  sqlite3 freetype luajit gmp jsoncpp gettext[tools] sdl2 --triplet x64-windows
+```
+
+<Note>
+  - `curl[ssl]` is optional but required for online features such as the server list and content browser.
+  - `openal-soft`, `libvorbis`, and `libogg` are optional but required for in-game sound.
+  - `luajit` is optional — it replaces the integrated Lua interpreter with a faster JIT compiler.
+  - `gmp` and `jsoncpp` are optional; bundled versions are compiled if absent.
+  - `gettext` is optional but required for translations.
+
+  Use `--triplet` to target a specific architecture, e.g. `x64-windows` or `x86-windows`.
+</Note>
+
+## Compile Luanti
+
+<Tabs>
+  <Tab title="CMake GUI">
+    <Steps>
+      <Step title="Open CMake GUI and set source and build directories">
+        - Set **Browse Source** to `DIR/luanti`
+        - Set **Browse Build** to `DIR/luanti-build`
+      </Step>
+      <Step title="Configure">
+        Click **Configure**, choose the correct Visual Studio version and target platform (must match your installed dependencies), then select **Specify toolchain file for cross-compiling** and click **Next**.
+      </Step>
+      <Step title="Select the vcpkg toolchain">
+        Point the toolchain file to your vcpkg install, for example:
+        ```
+        D:/vcpkg/scripts/buildsystems/vcpkg.cmake
+        ```
+        Click **Finish** and wait for CMake to generate the cache.
+      </Step>
+      <Step title="Generate and open the project">
+        Resolve any errors, then click **Configure** again if needed, then **Generate**, then **Open Project**.
+      </Step>
+      <Step title="Build in Visual Studio">
+        In Visual Studio, select the **Release** configuration and build the solution.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Command line (PowerShell)">
+    ```powershell
+    cmake . -G"Visual Studio 16 2019" `
+      -DCMAKE_TOOLCHAIN_FILE=D:/vcpkg/scripts/buildsystems/vcpkg.cmake `
+      -DCMAKE_BUILD_TYPE=Release `
+      -DENABLE_CURSES=OFF
+    cmake --build . --config Release
+    ```
+
+    <Warning>
+      Make sure the Visual Studio generator version matches your installed Visual Studio, and that the path to the vcpkg toolchain file is correct.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Creating a Windows installer
+
+You can build an `.msi` installer using the WiX Toolset.
+
+**Additional requirements:**
+- [Visual Studio 2017](https://visualstudio.microsoft.com/)
+- [WiX Toolset](https://wixtoolset.org/) (install via **Optional Features → WiX Toolset** in the VS 2017 installer)
+
+<Steps>
+  <Step title="Build the binaries">
+    Follow the compile steps above. Make sure `RUN_IN_PLACE` is **not** selected (it must be `FALSE`).
+  </Step>
+  <Step title="Generate the installer">
+    Open the generated Visual Studio project, right-click the **Package** project, and choose **Generate**. The installer may take a few minutes to produce.
+  </Step>
+</Steps>

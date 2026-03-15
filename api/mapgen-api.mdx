@@ -1,0 +1,400 @@
+---
+title: "Mapgen API"
+description: "Mapgen registration: core.register_biome, core.register_ore, core.register_decoration, core.register_mapgen_script; MapgenParams; noise parameters (NoiseParams)."
+---
+
+## Overview
+
+Luanti uses a built-in map generator that can be extended and customized through mods. The mapgen API allows you to register biomes, ores, decorations, and run Lua code during map generation.
+
+<Note>
+Mapgen registration functions must be called at load time only.
+</Note>
+
+## Noise parameters (NoiseParams)
+
+Many mapgen registrations use value noise to control distribution. Noise parameters are defined as a `NoiseParams` table.
+
+```lua
+np_terrain = {
+    offset     = 0,
+    scale      = 1,
+    spread     = {x = 500, y = 500, z = 500},
+    seed       = 571347,
+    octaves    = 5,
+    persistence = 0.63,
+    lacunarity = 2.0,
+    flags      = "defaults, absvalue",
+}
+```
+
+<ParamField path="offset" type="number">
+  Added to the final noise value after scaling. Can be positive or negative.
+</ParamField>
+<ParamField path="scale" type="number">
+  The combined octave result is multiplied by this value.
+</ParamField>
+<ParamField path="spread" type="vector">
+  Characteristic scale of the largest noise structures. `{x, y, z}` can differ to stretch noise along axes.
+</ParamField>
+<ParamField path="seed" type="number">
+  Seed added to (or combined with) the world seed for world-specific noise.
+</ParamField>
+<ParamField path="octaves" type="number">
+  Number of noise octaves combined. More octaves = more detail but higher CPU cost. Minimum 1.
+</ParamField>
+<ParamField path="persistence" type="number">
+  Amplitude multiplier per octave. Controls roughness. Common value: 0.5.
+</ParamField>
+<ParamField path="lacunarity" type="number">
+  Wavelength multiplier per octave. Common value: 2.0.
+</ParamField>
+<ParamField path="flags" type="string">
+  Comma-separated flags: `defaults`, `eased`, `absvalue`. Leave unset for no special handling.
+</ParamField>
+
+## Biome registration
+
+### `core.register_biome`
+
+```lua
+local biome_id = core.register_biome(biome_definition)
+```
+
+Registers a biome. Returns an integer handle on success. Use `core.get_biome_id(name)` to look up the ID later.
+
+<ParamField path="biome_definition" type="table" required>
+  <Expandable title="Biome definition fields">
+    <ResponseField name="name" type="string" required>Unique biome name.</ResponseField>
+    <ResponseField name="heat_point" type="number">
+      Characteristic temperature for voronoi biome distribution (typical range 0–100).
+    </ResponseField>
+    <ResponseField name="humidity_point" type="number">
+      Characteristic humidity (typical range 0–100).
+    </ResponseField>
+    <ResponseField name="y_min" type="number">
+      Lower height limit for the biome.
+    </ResponseField>
+    <ResponseField name="y_max" type="number">
+      Upper height limit for the biome.
+    </ResponseField>
+    <ResponseField name="vertical_blend" type="number">
+      Vertical distance above `y_max` over which the biome blends into the one above. Default: 0.
+    </ResponseField>
+    <ResponseField name="node_top" type="string">
+      Surface layer node (e.g. `"default:dirt_with_grass"`).
+    </ResponseField>
+    <ResponseField name="depth_top" type="number">
+      Thickness of the surface layer.
+    </ResponseField>
+    <ResponseField name="node_filler" type="string">
+      Node below the surface layer.
+    </ResponseField>
+    <ResponseField name="depth_filler" type="number">
+      Thickness of the filler layer.
+    </ResponseField>
+    <ResponseField name="node_stone" type="string">
+      Replaces all stone nodes between `y_min` and `y_max`.
+    </ResponseField>
+    <ResponseField name="node_water_top" type="string">
+      Surface node in seawater areas.
+    </ResponseField>
+    <ResponseField name="depth_water_top" type="number">
+      Thickness of the water top layer.
+    </ResponseField>
+    <ResponseField name="node_water" type="string">
+      Replaces seawater nodes not in the surface layer.
+    </ResponseField>
+    <ResponseField name="node_river_water" type="string">
+      Replaces river water nodes.
+    </ResponseField>
+    <ResponseField name="node_riverbed" type="string">
+      Node placed under river water.
+    </ResponseField>
+    <ResponseField name="depth_riverbed" type="number">
+      Thickness of the riverbed layer.
+    </ResponseField>
+    <ResponseField name="node_cave_liquid" type="string | table">
+      Node(s) placed inside 50% of medium caves.
+    </ResponseField>
+    <ResponseField name="node_dungeon" type="string">
+      Primary dungeon structure node.
+    </ResponseField>
+    <ResponseField name="node_dungeon_alt" type="string">
+      Alternative randomly-distributed dungeon node.
+    </ResponseField>
+    <ResponseField name="node_dungeon_stair" type="string">
+      Dungeon stair node.
+    </ResponseField>
+    <ResponseField name="node_dust" type="string">
+      Node dropped onto the surface after generation.
+    </ResponseField>
+    <ResponseField name="weight" type="number">
+      Relative voronoi weight. Default: 1.0.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```lua
+core.register_biome({
+    name = "tundra",
+    node_top = "default:dirt_with_snow",
+    depth_top = 1,
+    node_filler = "default:permafrost",
+    depth_filler = 3,
+    node_dust = "default:snow",
+    y_min = 1,
+    y_max = 31000,
+    heat_point = 0,
+    humidity_point = 50,
+})
+```
+
+### `core.unregister_biome`
+
+```lua
+core.unregister_biome(name)
+```
+
+<Warning>This alters biome ID correspondences. Any decorations or ores using the `biomes` field must be cleared and re-registered afterwards.</Warning>
+
+### `core.clear_registered_biomes`
+
+Clears all registered biomes.
+
+## Ore registration
+
+### `core.register_ore`
+
+```lua
+local ore_id = core.register_ore(ore_definition)
+```
+
+Registers an ore. The order of registration determines the order of ore generation.
+
+<ParamField path="ore_definition" type="table" required>
+  <Expandable title="Ore definition fields">
+    <ResponseField name="ore_type" type="string" required>
+      Generation mode. One of: `scatter`, `sheet`, `puff`, `blob`, `vein`, `stratum`.
+
+      | Type | Description |
+      |------|-------------|
+      | `scatter` | Random clusters distributed throughout the region. |
+      | `sheet` | Horizontal sheets with variable height columns. |
+      | `puff` | Cloud-like sheet shapes. |
+      | `blob` | Deformed sphere of ore. |
+      | `vein` | Intersecting noise veins (very expensive). |
+      | `stratum` | Continuous undulating horizontal stratum. |
+    </ResponseField>
+    <ResponseField name="ore" type="string" required>Node to place as ore.</ResponseField>
+    <ResponseField name="wherein" type="string | table" required>Node(s) to place ore inside.</ResponseField>
+    <ResponseField name="clust_scarcity" type="number">
+      Average volume (in nodes) per cluster. For desired distance `d`, use `d*d*d`.
+    </ResponseField>
+    <ResponseField name="clust_num_ores" type="number">
+      Number of ore nodes per cluster.
+    </ResponseField>
+    <ResponseField name="clust_size" type="number">
+      Bounding box size of each cluster.
+    </ResponseField>
+    <ResponseField name="y_min" type="number">Minimum Y level.</ResponseField>
+    <ResponseField name="y_max" type="number">Maximum Y level.</ResponseField>
+    <ResponseField name="noise_params" type="NoiseParams">
+      Noise distribution parameters. Required for `sheet`, `puff`, `blob`, `vein`.
+    </ResponseField>
+    <ResponseField name="noise_threshold" type="number">
+      Noise value above which ore is placed (for noise-controlled placement).
+    </ResponseField>
+    <ResponseField name="biomes" type="table">
+      List of biomes in which this ore occurs. Occurs in all biomes if omitted.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```lua
+core.register_ore({
+    ore_type       = "scatter",
+    ore            = "default:stone_with_coal",
+    wherein        = "default:stone",
+    clust_scarcity = 8 * 8 * 8,
+    clust_num_ores = 8,
+    clust_size     = 3,
+    y_min          = -31000,
+    y_max          = 64,
+})
+```
+
+<Warning>
+  The `vein` ore type is approximately 200x more computationally expensive than other types. Use very sparingly.
+</Warning>
+
+### `core.clear_registered_ores`
+
+Clears all registered ores.
+
+## Decoration registration
+
+### `core.register_decoration`
+
+```lua
+local deco_id = core.register_decoration(decoration_definition)
+```
+
+Registers a decoration. Use `core.get_decoration_id(name)` to look up the numeric ID.
+
+<ParamField path="decoration_definition" type="table" required>
+  <Expandable title="Decoration definition fields">
+    <ResponseField name="deco_type" type="string" required>
+      `"simple"`, `"schematic"`, or `"lsystem"`.
+    </ResponseField>
+    <ResponseField name="place_on" type="string | table" required>
+      Node(s) the decoration can be placed on.
+    </ResponseField>
+    <ResponseField name="fill_ratio" type="number">
+      Decorations per surface node. Used if `noise_params` is not specified.
+    </ResponseField>
+    <ResponseField name="noise_params" type="NoiseParams">
+      Noise-based fill ratio distribution.
+    </ResponseField>
+    <ResponseField name="biomes" type="table">
+      List of biomes. Occurs in all biomes if omitted.
+    </ResponseField>
+    <ResponseField name="y_min" type="number">Lower height limit.</ResponseField>
+    <ResponseField name="y_max" type="number">Upper height limit.</ResponseField>
+    <ResponseField name="spawn_by" type="string | table">
+      Only spawn adjacent to these nodes.
+    </ResponseField>
+    <ResponseField name="num_spawn_by" type="number">
+      Number of `spawn_by` neighbors required.
+    </ResponseField>
+    <ResponseField name="flags" type="string">
+      Flags: `liquid_surface`, `force_placement`, `all_floors`, `all_ceilings`.
+    </ResponseField>
+
+    **Simple-type fields:**
+    <ResponseField name="decoration" type="string | table">
+      Node name(s) to use as the decoration.
+    </ResponseField>
+    <ResponseField name="height" type="number">Decoration height in nodes.</ResponseField>
+    <ResponseField name="height_max" type="number">Upper bound for random height.</ResponseField>
+
+    **Schematic-type fields:**
+    <ResponseField name="schematic" type="string | table">
+      Path to an `.mts` file, or an inline schematic table.
+    </ResponseField>
+    <ResponseField name="rotation" type="string">
+      `"0"`, `"90"`, `"180"`, `"270"`, or `"random"`.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```lua
+-- Simple grass decoration
+core.register_decoration({
+    deco_type = "simple",
+    place_on  = {"default:dirt_with_grass"},
+    sidelen   = 8,
+    fill_ratio = 0.04,
+    biomes    = {"grassland"},
+    decoration = "default:grass",
+    height     = 1,
+})
+```
+
+### `core.clear_registered_decorations`
+
+Clears all registered decorations.
+
+## Mapgen scripting
+
+### `core.register_mapgen_script`
+
+```lua
+core.register_mapgen_script(path)
+```
+
+Registers a Lua file to be executed when the mapgen environment is initialized. The mapgen environment runs on separate threads and has a limited API.
+
+```lua
+core.register_mapgen_script(core.get_modpath("mymod") .. "/mapgen.lua")
+```
+
+In the mapgen script, you can register a generation callback:
+
+```lua
+-- In mapgen.lua (mapgen environment)
+core.register_on_generated(function(vmanip, minp, maxp, blockseed)
+    -- Modify vmanip before chunk is written to map
+    local data = vmanip:get_data()
+    -- ... modify data ...
+    vmanip:set_data(data)
+end)
+```
+
+<Note>The mapgen environment does not have access to the full API. Node metadata, for example, does not exist in the mapgen env. Use gennotify to transfer data to the regular `on_generated` callback.</Note>
+
+## Mapgen settings
+
+### Get and set
+
+```lua
+core.get_mapgen_setting(name)         -- returns string or nil
+core.set_mapgen_setting(name, value, override_meta)
+
+core.get_mapgen_setting_noiseparams(name)   -- returns NoiseParams table or nil
+core.set_mapgen_setting_noiseparams(name, value, override_meta)
+```
+
+### Mapgen edges
+
+```lua
+local min_pos, max_pos = core.get_mapgen_edges(mapgen_limit, chunksize)
+-- Returns the min and max possible generated node positions.
+```
+
+### Biome queries
+
+```lua
+core.get_biome_id(biome_name)     -- returns integer ID
+core.get_biome_name(biome_id)     -- returns string name
+core.get_biome_data(pos)          -- returns {biome=id, heat=n, humidity=n}
+core.get_heat(pos)                -- returns heat value or nil
+core.get_humidity(pos)            -- returns humidity value or nil
+```
+
+### Generation helpers
+
+```lua
+core.generate_ores(vm, pos1, pos2)               -- generate ores in a VoxelManip
+core.generate_decorations(vm, pos1, pos2)        -- generate decorations in a VoxelManip
+core.get_mapgen_object(objectname)               -- get mapgen data object (voxelmanip, heightmap, etc.)
+```
+
+## VoxelManip
+
+`VoxelManip` is the fast bulk map read/write interface, most useful inside `on_generated` callbacks.
+
+```lua
+local vm, emin, emax = core.get_mapgen_object("voxelmanip")
+local data = vm:get_data()
+
+-- Modify data array...
+
+vm:set_data(data)
+vm:write_to_map()
+```
+
+| Method | Description |
+|--------|-------------|
+| `read_from_map(p1, p2)` | Load a region into the VM. |
+| `write_to_map(light)` | Write VM contents back to the map. |
+| `get_data(buffer)` | Get node content IDs as flat array. |
+| `set_data(data)` | Set node content IDs. |
+| `get_param2_data(buffer)` | Get param2 values. |
+| `set_param2_data(data)` | Set param2 values. |
+| `calc_lighting(p1, p2)` | Recalculate lighting (mapgen env only). |
+| `update_liquids()` | Start liquid flow for modified liquid nodes. |
+| `get_emerged_area()` | Returns actual emerged min/max positions. |
+| `close()` | Free buffers (recommended when done). |
+
+<Tip>For a 3×3×3 area or smaller, `core.set_node` in a loop is faster than VoxelManip. Profile both approaches for your specific use case.</Tip>

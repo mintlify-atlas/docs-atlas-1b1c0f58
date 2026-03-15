@@ -1,0 +1,213 @@
+---
+title: "Profiling Luanti"
+description: "Using perf with Hotspot, the Tracy profiler, and the built-in mod profiler to measure and improve Luanti performance"
+---
+
+This page describes the three main ways to profile Luanti: the built-in mod profiler for Lua callback overhead, `perf` with Hotspot for system-level sampling on Linux, and Tracy for annotated real-time tracing in C++ and Lua.
+
+## Built-in mod profiler
+
+Luanti's `builtin` includes a profiler for mod callbacks. It measures how much time each callback takes per server step, showing average, minimum, and maximum values.
+
+<Steps>
+  <Step title="Enable the profiler">
+    Set `profiler.load = true` in your Luanti settings (or `minetest.conf`):
+
+    ```ini
+    profiler.load = true
+    ```
+
+    Additional settings are available under `profiler.*` and `instrument.*`. Run `minetest --help` or check `minetest.conf.example` for the full list.
+  </Step>
+
+  <Step title="Start the game and exercise your mod">
+    Join a world, trigger the code paths you want to measure, and let a few server steps accumulate.
+  </Step>
+
+  <Step title="View results">
+    Use the `/profiler` chat command in-game to display the collected timings.
+  </Step>
+</Steps>
+
+## Profiling with perf on Linux
+
+`perf` is a Linux kernel performance counter tool. Combined with [Hotspot](https://github.com/KDAB/hotspot), it produces interactive flamegraphs and per-function timing data.
+
+### Prerequisites
+
+Install `perf` from your distribution:
+
+<Tabs>
+  <Tab title="Debian / Ubuntu">
+    ```bash
+    sudo apt install linux-perf
+    # or
+    sudo apt install linux-tools-common linux-tools-$(uname -r)
+    ```
+  </Tab>
+  <Tab title="Fedora / RHEL">
+    ```bash
+    sudo dnf install perf
+    ```
+  </Tab>
+  <Tab title="Arch Linux">
+    ```bash
+    sudo pacman -S perf
+    ```
+  </Tab>
+</Tabs>
+
+Build Luanti with debug symbols so `perf` can resolve function names:
+
+```bash
+cmake .. -DCMAKE_BUILD_TYPE=RelWithDebInfo
+make -j$(nproc)
+```
+
+### Local profiling
+
+<Steps>
+  <Step title="Record a perf trace">
+    Run Luanti (client or server) under `perf record`:
+
+    ```bash
+    perf record -z --call-graph dwarf -- ./bin/luanti
+    ```
+
+    Perform the actions you want to profile, then quit. This writes a `perf.data` file.
+  </Step>
+
+  <Step title="Analyze with Hotspot">
+    Open `perf.data` in [Hotspot](https://github.com/KDAB/hotspot) for flamegraphs, per-thread views, and per-function breakdowns. Hotspot is available as an AppImage or from most distribution repositories.
+  </Step>
+</Steps>
+
+### Remote profiling
+
+To profile a running server and send the data to a developer:
+
+<Steps>
+  <Step title="Attach perf to the server process">
+    ```bash
+    perf record -z --call-graph dwarf -F 400 -p "$(pidof luantiserver)"
+    ```
+
+    Press `Ctrl+C` to stop recording.
+  </Step>
+
+  <Step title="Collect required libraries">
+    Bundle the binary and shared libraries needed to resolve symbols:
+
+    ```bash
+    perf buildid-list | grep -Eo '/[^ ]+(luantiserver|\.so)[^ ]*$' | \
+      tar -cvahf debug.tgz --files-from=- --ignore-failed-read
+    ```
+  </Step>
+
+  <Step title="Share with the developer">
+    Send both `perf.data` and `debug.tgz`, along with:
+    - Your Linux distribution and version.
+    - The exact commit the binary was built from.
+    - Any relevant source modifications.
+
+    The developer can point Hotspot's **sysroot** option at the collected libraries to resolve symbols correctly.
+  </Step>
+</Steps>
+
+## Profiling with Tracy
+
+[Tracy](https://github.com/wolfpld/tracy) is a real-time, nanosecond-resolution hybrid frame and sampling profiler. It lets you annotate specific functions, inspect individual frame timings, and visualize the call graph as your game runs.
+
+<Info>
+  Tracy uses a client/server model. The **client** is Luanti (your game binary). The **server** is the Tracy GUI application that receives and displays the trace data.
+</Info>
+
+### Installing the Tracy server
+
+Install the Tracy server (GUI) from your package manager or download it from the [Tracy releases page](https://github.com/wolfpld/tracy/releases):
+
+<Tabs>
+  <Tab title="Debian / Ubuntu">
+    ```bash
+    sudo apt install tracy
+    ```
+  </Tab>
+  <Tab title="Arch Linux">
+    ```bash
+    sudo pacman -S tracy
+    ```
+  </Tab>
+  <Tab title="Manual">
+    Download the prebuilt release binary from [github.com/wolfpld/tracy/releases](https://github.com/wolfpld/tracy/releases).
+  </Tab>
+</Tabs>
+
+### Building Luanti with Tracy
+
+Pass the following CMake options to fetch and enable the Tracy client:
+
+```bash
+cmake .. \
+  -DBUILD_WITH_TRACY=1 \
+  -DFETCH_TRACY_GIT_TAG=v0.11.0 \
+  -DTRACY_ENABLE=1 \
+  -DTRACY_ONLY_LOCALHOST=1
+```
+
+<Warning>
+  The value of `FETCH_TRACY_GIT_TAG` must match the version of the Tracy server GUI you installed. Mismatched versions will not connect.
+</Warning>
+
+| CMake option | Description |
+|---|---|
+| `BUILD_WITH_TRACY` | Fetch and compile the Tracy client alongside Luanti |
+| `FETCH_TRACY_GIT_TAG` | Git tag for the Tracy client source (match your GUI version) |
+| `TRACY_ENABLE` | Actually enable Tracy instrumentation at compile time |
+| `TRACY_ONLY_LOCALHOST` | Restrict Tracy connections to localhost (recommended) |
+
+### Using Tracy in C++
+
+<Steps>
+  <Step title="Start the Tracy server">
+    Launch the Tracy GUI application.
+  </Step>
+
+  <Step title="Start Luanti">
+    Run your Tracy-enabled Luanti binary. It should appear in the Tracy server's connection menu.
+  </Step>
+
+  <Step title="Annotate functions">
+    To get useful traces, add `ZoneScoped` macros to functions you want to measure and recompile:
+
+    ```cpp
+    #include <tracy/Tracy.hpp>
+
+    void MyClass::updateSomething()
+    {
+        ZoneScoped;
+        // ... function body
+    }
+    ```
+
+    Refer to the [Tracy documentation](https://github.com/wolfpld/tracy/releases/latest/download/tracy.pdf) for the full set of macros.
+  </Step>
+</Steps>
+
+### Using Tracy in Lua
+
+When Luanti is built with Tracy enabled, the Tracy Lua API is available in the global `tracy` table. See the [Tracy documentation](https://github.com/wolfpld/tracy/releases/latest/download/tracy.pdf) for available functions.
+
+To automatically instrument all mod callback functions, enable both of these settings:
+
+```ini
+profiler.load = true
+profiler.tracy = true
+```
+
+<Warning>
+  The full Tracy Lua API is accessible to all mods and is not sandboxed. Do not run untrusted mods with Tracy enabled.
+</Warning>
+
+### Tracy frame annotations
+
+Luanti already contains Tracy frame annotations for its server step and render loop. This means you can immediately see which frames took longer than usual without adding any annotations yourself — connect Tracy and start the game.

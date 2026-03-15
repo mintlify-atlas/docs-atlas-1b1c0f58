@@ -1,0 +1,302 @@
+---
+title: "Nodes"
+description: "Registering and defining nodes: drawtype, tiles, node groups, node boxes, light, and metadata."
+---
+
+Nodes are the fundamental building blocks of the Luanti world. Each position in the voxel grid holds exactly one node. Nodes are highly customizable: their appearance, physical properties, digging behavior, sounds, and interaction callbacks are all defined in a Lua table passed to `core.register_node`.
+
+## Registering a node
+
+```lua
+core.register_node(name, nodedef)
+```
+
+- `name`: A string of the form `modname:nodename`. May be prefixed with `:` to override another mod's node.
+- `nodedef`: A table of node properties (see below).
+
+Minimal example:
+
+```lua
+core.register_node("mymod:mystone", {
+    description = "My Stone",
+    tiles = {"mymod_mystone.png"},
+    groups = {cracky = 3},
+})
+```
+
+<Note>
+Every registered node automatically gets an item form — the thing that appears in your inventory and can be placed. The node and its item form share the same identifier.
+</Note>
+
+## Common definition fields
+
+```lua
+core.register_node("mymod:example", {
+    -- Shown in inventory tooltips
+    description = "Example Node",
+
+    -- Textures for each face: +Y, -Y, +X, -X, +Z, -Z
+    -- A single entry repeats for all faces
+    tiles = {"mymod_top.png", "mymod_bottom.png", "mymod_side.png"},
+
+    -- Rendering style (see Drawtypes section)
+    drawtype = "normal",
+
+    -- Digging groups and item categories
+    groups = {cracky = 2, stone = 1},
+
+    -- Light emitted by this node (0 to core.LIGHT_MAX = 14)
+    light_source = 0,
+
+    -- Whether players can walk through this node
+    walkable = true,
+
+    -- Whether the node can be dug at all
+    diggable = true,
+
+    -- Item dropped when dug; defaults to the node itself
+    drop = "mymod:example",
+
+    -- Node sounds
+    sounds = {
+        footstep = {name = "default_stone_footstep", gain = 0.5},
+        dig      = {name = "default_dig_cracky",     gain = 0.5},
+        dug      = {name = "default_dug_node",       gain = 1.0},
+    },
+})
+```
+
+## Drawtypes
+
+The `drawtype` field controls how the node is rendered. All recognized values:
+
+| Drawtype | Description |
+|----------|-------------|
+| `normal` | Standard solid cube (default) |
+| `airlike` | Invisible, no texture |
+| `liquid` | Cubic liquid source node |
+| `flowingliquid` | Flowing liquid with variable height |
+| `glasslike` | Only external sides visible (glass) |
+| `glasslike_framed` | Connected glass with a frame |
+| `glasslike_framed_optional` | Toggles between framed/plain based on client setting |
+| `allfaces` | All faces visible, including inside |
+| `allfaces_optional` | Leaves: toggles between fancy/simple/opaque |
+| `torchlike` | Single vertical texture, wall-mountable |
+| `signlike` | Flat texture mounted to a face |
+| `plantlike` | Two diagonal textures (X shape) |
+| `firelike` | Fire-style rendering |
+| `fencelike` | Wooden fence posts and bars |
+| `raillike` | Automatically-connected track network |
+| `nodebox` | Arbitrary collection of boxes |
+| `mesh` | Custom 3D mesh |
+| `plantlike_rooted` | Underwater plant with a solid base |
+
+## Node boxes
+
+When `drawtype = "nodebox"`, the node's visual shape is defined by the `node_box` field. A box is specified as `{x1, y1, z1, x2, y2, z2}` in node units (−0.5 to 0.5 for a standard node).
+
+<Tabs>
+  <Tab title="Fixed box">
+```lua
+core.register_node("mymod:slab", {
+    description = "Stone Slab",
+    tiles = {"mymod_stone.png"},
+    drawtype = "nodebox",
+    paramtype = "light",
+    node_box = {
+        type = "fixed",
+        fixed = {-0.5, -0.5, -0.5,  0.5, 0.0, 0.5},
+    },
+    groups = {cracky = 3},
+})
+```
+  </Tab>
+  <Tab title="Wallmounted box">
+```lua
+core.register_node("mymod:wall_light", {
+    description = "Wall Light",
+    tiles = {"mymod_light.png"},
+    drawtype = "nodebox",
+    paramtype = "light",
+    paramtype2 = "wallmounted",
+    light_source = 12,
+    node_box = {
+        type = "wallmounted",
+        wall_top    = {-0.25, 0.4,  -0.25,  0.25, 0.5,  0.25},
+        wall_bottom = {-0.25, -0.5, -0.25,  0.25, -0.4, 0.25},
+        wall_side   = {-0.5,  -0.25, -0.25, -0.4, 0.25, 0.25},
+    },
+    groups = {cracky = 3},
+})
+```
+  </Tab>
+  <Tab title="Connected box">
+```lua
+-- Connects to neighboring nodes in the same group
+core.register_node("mymod:fence", {
+    description = "Wooden Fence",
+    tiles = {"mymod_wood.png"},
+    drawtype = "nodebox",
+    paramtype = "light",
+    node_box = {
+        type = "connected",
+        fixed          = {-0.1, -0.5, -0.1,  0.1, 0.5, 0.1},
+        connect_front  = {-0.1, -0.2, -0.5,  0.1, 0.2, -0.1},
+        connect_back   = {-0.1, -0.2,  0.1,  0.1, 0.2,  0.5},
+        connect_left   = {-0.5, -0.2, -0.1, -0.1, 0.2,  0.1},
+        connect_right  = { 0.1, -0.2, -0.1,  0.5, 0.2,  0.1},
+    },
+    connects_to = {"group:fence", "group:wood"},
+    groups = {choppy = 2, fence = 1},
+})
+```
+  </Tab>
+</Tabs>
+
+<Note>
+Always set `paramtype = "light"` when using `nodebox`, `mesh`, `plantlike`, `torchlike`, `signlike`, or `raillike` drawtypes so the node samples light from its environment correctly.
+</Note>
+
+## Paramtype and paramtype2
+
+`param1` and `param2` are 8-bit values stored with each node instance. Their meaning is set by `paramtype` and `paramtype2`:
+
+| `paramtype` | `param1` usage |
+|------------|----------------|
+| `"light"` | Light level, managed by the engine |
+| `"none"` | Free for mod use |
+
+| `paramtype2` | `param2` usage |
+|-------------|----------------|
+| `"facedir"` | 24-direction rotation |
+| `"4dir"` | 4-direction horizontal rotation |
+| `"wallmounted"` | 6-direction wall mounting |
+| `"leveled"` | Variable height for leveled nodeboxes |
+| `"color"` | Palette index (256 colors) |
+| `"colorfacedir"` | Color (3 bits) + facedir (5 bits) |
+| `"none"` | Free for mod use |
+
+## Node groups
+
+Groups define how nodes interact with tools and other game systems. The value (rating) is an integer:
+
+```lua
+groups = {cracky = 2, stone = 1, level = 1}
+```
+
+### Digging groups
+
+| Group | Typical use |
+|-------|-------------|
+| `cracky` | Stone and hard materials |
+| `crumbly` | Dirt, sand, gravel |
+| `snappy` | Leaves, plants, thin metal |
+| `choppy` | Wood, logs |
+| `oddly_breakable_by_hand` | Items breakable without a tool |
+| `dig_immediate` | Rating 2: digs in 0.5 s; rating 3: digs instantly |
+
+### Special node groups
+
+| Group | Effect |
+|-------|--------|
+| `level` | Affects digging times and tool level requirements |
+| `falling_node` | Falls when unsupported |
+| `attached_node` | Falls when the node it is attached to is removed |
+| `float` | Does not fall through liquids |
+| `bouncy` | Objects bounce off this node |
+| `slippery` | Players slide on this node |
+| `not_in_creative_inventory` | Hidden from creative inventory listings |
+
+## Callbacks
+
+Node definitions accept several callbacks:
+
+```lua
+core.register_node("mymod:magic_block", {
+    description = "Magic Block",
+    tiles = {"mymod_magic.png"},
+    groups = {cracky = 2},
+
+    -- Called after node is placed in the world
+    on_construct = function(pos)
+        local meta = core.get_meta(pos)
+        meta:set_string("infotext", "A magic block at " .. core.pos_to_string(pos))
+    end,
+
+    -- Called before node is removed
+    on_destruct = function(pos)
+        core.log("action", "Magic block removed at " .. core.pos_to_string(pos))
+    end,
+
+    -- Called when a player right-clicks the node
+    on_rightclick = function(pos, node, clicker, itemstack, pointed_thing)
+        core.chat_send_player(clicker:get_player_name(), "You clicked the magic block!")
+        return itemstack
+    end,
+
+    -- Called when a player punches the node
+    on_punch = function(pos, node, puncher, pointed_thing)
+        core.log("action", "Magic block punched")
+    end,
+
+    -- Custom dig check
+    can_dig = function(pos, player)
+        return player and core.check_player_privs(player, {interact = true})
+    end,
+})
+```
+
+### Available node callbacks
+
+| Callback | Signature | Description |
+|----------|-----------|-------------|
+| `on_construct` | `(pos)` | Node placed in world |
+| `on_destruct` | `(pos)` | Before node removed |
+| `after_destruct` | `(pos, oldnode)` | After node removed |
+| `after_place_node` | `(pos, placer, itemstack, pointed_thing)` | After player places |
+| `after_dig_node` | `(pos, oldnode, oldmeta, digger)` | After player digs |
+| `on_rightclick` | `(pos, node, clicker, itemstack, pointed_thing)` | Right-click / use key |
+| `on_punch` | `(pos, node, puncher, pointed_thing)` | Node punched |
+| `on_dig` | `(pos, node, digger)` | Node dug; replaces default dig |
+| `can_dig` | `(pos, [player])` | Return false to prevent digging |
+| `on_timer` | `(pos, elapsed, node, timeout)` | Node timer fired |
+| `on_receive_fields` | `(pos, formname, fields, sender)` | Formspec submitted |
+
+## Node metadata
+
+Each node can store extra data as a key-value store plus an inventory.
+
+```lua
+-- Reading metadata
+local meta = core.get_meta(pos)
+local owner = meta:get_string("owner")
+local count = meta:get_int("count")
+
+-- Writing metadata
+meta:set_string("owner", player:get_player_name())
+meta:set_int("count", 10)
+
+-- Special keys handled by the engine:
+-- "formspec"  – opens a GUI when the node is right-clicked
+-- "infotext"  – text shown when pointing at the node
+meta:set_string("infotext", "Owned by " .. owner)
+
+-- Getting an inventory inside a node
+local inv = meta:get_inventory()
+inv:set_size("main", 32)
+```
+
+### NodeMetaRef methods
+
+All `MetaDataRef` methods apply plus:
+
+| Method | Description |
+|--------|-------------|
+| `get_inventory()` | Returns `InvRef` for the node's inventory |
+| `mark_as_private(name)` | Prevents field from being sent to clients |
+| `set_string(key, value)` | Store a string (empty string deletes the key) |
+| `get_string(key)` | Returns `""` if key not present |
+| `set_int(key, value)` | Store an integer |
+| `get_int(key)` | Returns `0` if key not present |
+| `set_float(key, value)` | Store a 64-bit float |
+| `get_float(key)` | Returns `0` if key not present |

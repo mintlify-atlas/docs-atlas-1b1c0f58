@@ -1,0 +1,227 @@
+---
+title: "Crafting Recipes"
+description: "Register shaped, shapeless, cooking, and fuel recipes using core.register_craft."
+---
+
+Crafting converts items into other items. Recipes are registered with `core.register_craft(recipe)` at load time. The engine supports four recipe types: **shaped**, **shapeless**, **cooking**, and **fuel**.
+
+```lua
+core.register_craft(recipe)
+```
+
+<Note>
+Multiple recipes can produce the same output. If multiple recipes match the crafting grid, the engine picks one using the following priority: shaped &gt; shapeless &gt; tool repair; then recipes without groups before recipes with groups; then earlier-registered recipes.
+</Note>
+
+## Shaped recipes
+
+A shaped recipe requires items to be placed in a specific arrangement in the crafting grid. This is the default type — omitting `type` assumes `"shaped"`.
+
+```lua
+core.register_craft({
+    -- type = "shaped" is the default and may be omitted
+    output = "mymod:stone_pickaxe",
+    recipe = {
+        {"mymod:stone", "mymod:stone", "mymod:stone"}, -- row 1
+        {"",            "mymod:stick", ""            }, -- row 2
+        {"",            "mymod:stick", ""            }, -- row 3
+    },
+})
+```
+
+### Replacements
+
+The `replacements` field lets input items be replaced with something else instead of being consumed:
+
+```lua
+core.register_craft({
+    output = "mymod:wet_sponge",
+    recipe = {
+        {"mymod:water_bucket"},
+        {"mymod:dry_sponge"},
+    },
+    replacements = {
+        -- {item_to_match, item_to_replace_with}
+        {"mymod:water_bucket", "mymod:empty_bucket"},
+    },
+})
+```
+
+### Groups as inputs
+
+Any item in a group can satisfy a recipe slot:
+
+```lua
+core.register_craft({
+    output = "mymod:plank 4",
+    recipe = {
+        {"group:wood"},  -- any item in the wood group
+    },
+})
+
+-- Require membership in multiple groups simultaneously:
+core.register_craft({
+    output = "mymod:special_item",
+    recipe = {
+        {"group:leaves,birch"},  -- must be in BOTH leaves AND birch groups
+    },
+})
+```
+
+## Shapeless recipes
+
+A shapeless recipe accepts any arrangement of the listed items in the crafting grid. The `type = "shapeless"` field is mandatory.
+
+```lua
+core.register_craft({
+    type = "shapeless",
+    output = "mymod:mushroom_stew",
+    recipe = {
+        "mymod:bowl",
+        "mymod:mushroom_brown",
+        "mymod:mushroom_red",
+    },
+})
+```
+
+```lua
+-- Shapeless with group input
+core.register_craft({
+    type = "shapeless",
+    output = "wool:red",
+    recipe = {"wool:white", "group:dye,basecolor_red"},
+})
+```
+
+## Cooking recipes
+
+A cooking recipe represents smelting, baking, or similar processes in a furnace or oven. It has a single input and a single output.
+
+```lua
+core.register_craft({
+    type = "cooking",
+    output = "mymod:glass",
+    recipe = "mymod:sand",       -- single input item (string, not table)
+    cooktime = 3.0,              -- seconds to cook (default: 3.0)
+})
+```
+
+```lua
+-- Smelt ore lump into ingot
+core.register_craft({
+    type = "cooking",
+    output = "mymod:iron_ingot",
+    recipe = "mymod:iron_lump",
+    cooktime = 5.0,
+})
+```
+
+<Note>
+The engine does not implement furnace mechanics itself. The `cooking` recipe type provides a shared interface; games implement furnace nodes that query recipes with `core.get_craft_result`.
+</Note>
+
+## Fuel recipes
+
+A fuel recipe marks an item as usable as fuel (for furnaces and similar nodes). There is no output — the item is consumed.
+
+```lua
+core.register_craft({
+    type = "fuel",
+    recipe = "mymod:coal_lump",
+    burntime = 20.0,  -- seconds of burn time (default: 1.0)
+})
+```
+
+```lua
+-- Fuel that leaves a replacement item
+core.register_craft({
+    type = "fuel",
+    recipe = "mymod:lava_bucket",
+    burntime = 60.0,
+    replacements = {{"mymod:lava_bucket", "mymod:empty_bucket"}},
+})
+```
+
+## Tool repair
+
+A special recipe type that enables repairing any two identical tools:
+
+```lua
+core.register_craft({
+    type = "toolrepair",
+    additional_wear = -0.02,  -- repair bonus (negative = reduce wear)
+})
+```
+
+The output wear is calculated as:
+
+```
+65536 * (1 - ((1 - tool1_wear) + (1 - tool2_wear) + additional_wear))
+```
+
+Tools with `groups = {disable_repair = 1}` cannot be repaired.
+
+## Querying recipes at runtime
+
+```lua
+-- Get the result of a crafting operation
+local output, decremented = core.get_craft_result({
+    method = "normal",  -- "normal", "cooking", or "fuel"
+    width  = 3,
+    items  = {
+        ItemStack("mymod:stone"), ItemStack("mymod:stone"), ItemStack("mymod:stone"),
+        ItemStack(""),             ItemStack("mymod:stick"),  ItemStack(""),
+        ItemStack(""),             ItemStack("mymod:stick"),  ItemStack(""),
+    }
+})
+-- output.item = ItemStack of the result, or empty if no recipe found
+-- output.time = cooktime (for cooking recipes)
+
+-- Look up the registered recipe for an output item
+local input = core.get_craft_recipe("mymod:stone_pickaxe")
+-- input.method, input.width, input.items
+
+-- Get all registered recipes for an output
+local all = core.get_all_craft_recipes("mymod:stone_pickaxe")
+for _, recipe in ipairs(all or {}) do
+    -- recipe.method, recipe.width, recipe.items, recipe.output
+end
+```
+
+## Removing recipes
+
+```lua
+-- Remove all recipes that produce this output
+core.clear_craft({output = "mymod:old_item"})
+
+-- Remove a specific recipe by its input pattern
+core.clear_craft({
+    recipe = {
+        {"mymod:thing"},
+    },
+})
+```
+
+## Colored items in recipes
+
+Recipes use item strings. To specify a palette-colored output:
+
+```lua
+core.register_craft({
+    output = core.itemstring_with_palette("wool:block", 3),  -- palette index 3
+    type = "shapeless",
+    recipe = {"wool:block", "dye:red"},
+})
+```
+
+## Output amounts
+
+The `output` field can specify a count:
+
+```lua
+output = "mymod:plank 4"  -- craft produces 4 planks
+```
+
+<Tip>
+Craft input slots only match by item name and groups — count and metadata are ignored when matching a recipe. The count of an output can be any value from 1 to 65535.
+</Tip>

@@ -1,0 +1,318 @@
+---
+title: "HUD API"
+description: "HUD management: player:hud_add, hud_remove, hud_change, hud_get; HUD element types and their parameters (image, text, statbar, inventory, hotbar, waypoint, compass, minimap)."
+---
+
+## Overview
+
+The HUD (Heads-Up Display) system lets mods add persistent screen-space elements to individual players: health bars, waypoints, compass images, status text, and more.
+
+HUD elements are managed per-player through the `ObjectRef` player methods.
+
+## Managing HUD elements
+
+### `player:hud_add`
+
+```lua
+local id = player:hud_add(hud_definition)
+```
+
+Adds a HUD element to the player's screen.
+
+<ParamField path="hud_definition" type="table" required>
+  HUD element definition table (see below).
+</ParamField>
+
+<ResponseField name="return" type="number">
+  ID of the created element, or nil on failure. Store this ID to modify or remove the element later.
+</ResponseField>
+
+### `player:hud_remove`
+
+```lua
+player:hud_remove(id)
+```
+
+Removes the HUD element with the given ID.
+
+### `player:hud_change`
+
+```lua
+player:hud_change(id, stat, value)
+```
+
+Changes a property of an existing HUD element. `stat` accepts any key from the HUD definition table except `type`.
+
+```lua
+player:hud_change(id, "text", "New text")
+player:hud_change(id, "position", {x=0.5, y=0.1})
+```
+
+### `player:hud_get`
+
+```lua
+local def = player:hud_get(id)
+```
+
+Returns the HUD element definition for the given ID.
+
+### `player:hud_get_all`
+
+```lua
+local all = player:hud_get_all()
+-- returns {[id] = HUD definition, ...}
+```
+
+### `player:hud_set_flags`
+
+```lua
+player:hud_set_flags(flags)
+```
+
+Toggles built-in HUD elements. `nil` values leave flags unchanged.
+
+```lua
+player:hud_set_flags({
+    hotbar = true,
+    healthbar = true,
+    crosshair = true,
+    wielditem = true,
+    breathbar = true,
+    minimap = false,  -- revoke minimap permission
+    basic_debug = false,
+    chat = true,
+})
+```
+
+### `player:hud_get_flags`
+
+Returns the current flag table.
+
+### `player:hud_set_hotbar_itemcount`
+
+```lua
+player:hud_set_hotbar_itemcount(count)
+```
+
+Sets the number of visible hotbar slots (1–32).
+
+## HUD definition table
+
+All elements share these common fields:
+
+<ParamField path="type" type="string" required>
+  Element type. One of: `"image"`, `"text"`, `"statbar"`, `"inventory"`, `"hotbar"`, `"waypoint"`, `"image_waypoint"`, `"compass"`, `"minimap"`.
+  If undefined, defaults to `"text"`.
+</ParamField>
+
+<ParamField path="position" type="vector2">
+  Screen position as `{x, y}` where `0`–1 maps to the screen width/height. `{x=0.5, y=0.5}` is center.
+</ParamField>
+
+<ParamField path="name" type="string">
+  Descriptive name. Not currently used by the engine.
+</ParamField>
+
+<ParamField path="scale" type="vector2">
+  Scaling factor `{x, y}`. Meaning depends on element type.
+</ParamField>
+
+<ParamField path="text" type="string">
+  Primary text or texture name. Meaning depends on element type.
+</ParamField>
+
+<ParamField path="text2" type="string">
+  Secondary text or texture name (used by `statbar` for the background).
+</ParamField>
+
+<ParamField path="number" type="number">
+  Numeric value. Meaning depends on element type.
+</ParamField>
+
+<ParamField path="item" type="number">
+  Item index or background count. Meaning depends on element type.
+</ParamField>
+
+<ParamField path="direction" type="number" default="0">
+  Draw direction: `0` = left-to-right, `1` = right-to-left, `2` = top-to-bottom, `3` = bottom-to-top.
+</ParamField>
+
+<ParamField path="alignment" type="vector2">
+  Alignment within the bounding box. Range `-1` to `1` per axis; `0` = center.
+</ParamField>
+
+<ParamField path="offset" type="vector2">
+  Pixel offset from `position`. Scales with DPI and user scaling factor.
+</ParamField>
+
+<ParamField path="world_pos" type="vector">
+  World position for waypoint-type elements.
+</ParamField>
+
+<ParamField path="size" type="vector2">
+  Size in pixels. Negative values indicate screen percentage.
+</ParamField>
+
+<ParamField path="z_index" type="number" default="0">
+  Render order. Lower values render behind higher values. Recommended values:
+  - `-400`: Graphical effects (vignette)
+  - `-300`: Nametags, waypoints
+  - `0`: Default (hotbar, health bar, etc.)
+  - `100`: Notifications
+  - `1000`: Full-screen effects
+</ParamField>
+
+## HUD element types
+
+### `image`
+
+Displays a texture on screen.
+
+| Field | Description |
+|-------|-------------|
+| `text` | Texture name. |
+| `scale` | `{x, y}` — positive = scale source texture, negative = percentage of screen dimension. |
+| `alignment` | Alignment of the image. |
+| `offset` | Pixel offset from position. |
+
+```lua
+local crosshair_id = player:hud_add({
+    type = "image",
+    position = {x=0.5, y=0.5},
+    text = "crosshair.png",
+    scale = {x=1, y=1},
+    alignment = {x=0, y=0},
+})
+```
+
+### `text`
+
+Displays a text string.
+
+| Field | Description |
+|-------|-------------|
+| `text` | Text to display. Supports `core.translate`. |
+| `number` | ARGB color value (e.g. `0xFFFFFF` for white). Alpha supported on 5.15+ clients. |
+| `scale` | Defines the bounding rectangle (e.g. `{x=100, y=100}`). |
+| `alignment` | Text alignment. |
+| `offset` | Pixel offset. |
+| `size` | Font size multiplier (`x` component used). |
+| `style` | Font style bitfield: `1` = bold, `2` = italic, `4` = monospace. |
+
+```lua
+local text_id = player:hud_add({
+    type = "text",
+    position = {x=0.5, y=0.1},
+    text = "Score: 0",
+    number = 0xFFFFFF,
+    scale = {x=200, y=30},
+    alignment = {x=0, y=0},
+})
+```
+
+### `statbar`
+
+Displays a horizontal bar made of repeated half-images (like the health or breath bar).
+
+| Field | Description |
+|-------|-------------|
+| `text` | Texture for the filled portion. |
+| `text2` | Optional background/"off state" texture. |
+| `number` | Number of half-textures to show. If odd, the last is center-split. |
+| `item` | Same as `number` for the background texture. |
+| `direction` | Bar fill direction. |
+| `offset` | Pixel offset. |
+| `size` | Force texture size (overrides texture pack sizes). |
+
+```lua
+local health_bar = player:hud_add({
+    type = "statbar",
+    position = {x=0.5, y=1},
+    text = "heart.png",
+    text2 = "heart_bg.png",
+    number = player:get_hp(),
+    direction = 0,
+    offset = {x=-75, y=-25},
+    size = {x=24, y=24},
+})
+```
+
+### `inventory`
+
+Displays an inventory list grid.
+
+| Field | Description |
+|-------|-------------|
+| `text` | Inventory list name. |
+| `number` | Number of items to display. |
+| `item` | Index of selected item (highlighted). |
+| `direction` | Grid direction. |
+| `offset` | Pixel offset. |
+
+### `hotbar`
+
+Displays a hotbar.
+
+| Field | Description |
+|-------|-------------|
+| `direction` | Hotbar direction. |
+| `offset` | Pixel offset. |
+| `alignment` | Alignment. |
+
+### `waypoint`
+
+Displays the distance to a world position.
+
+| Field | Description |
+|-------|-------------|
+| `name` | Waypoint label. |
+| `text` | Distance suffix (e.g. `"m"`). |
+| `number` | RGB text color. |
+| `world_pos` | World position of the waypoint. |
+| `precision` | Integer ≥ 0 controlling decimal places shown (default: 10). `0` hides distance. |
+| `offset` | Pixel offset. |
+
+```lua
+local waypoint_id = player:hud_add({
+    type = "waypoint",
+    name = "Spawn",
+    text = "m",
+    number = 0xFFFF00,
+    world_pos = {x=0, y=0, z=0},
+})
+```
+
+### `image_waypoint`
+
+Same as `image`, but positioned at a world location rather than a screen coordinate. Uses `world_pos` instead of `position`.
+
+### `compass`
+
+Displays a compass image oriented according to the player's heading.
+
+| Field | Description |
+|-------|-------------|
+| `text` | Texture name. |
+| `size` | Element size. Negative = screen percentage. |
+| `scale` | Scale for translated modes. |
+| `alignment` | Alignment. |
+| `offset` | Pixel offset. |
+| `direction` | `0` = rotate with heading, `1` = rotate inverse, `2` = translate landscape, `3` = translate inverse. |
+
+### `minimap`
+
+Displays a minimap.
+
+| Field | Description |
+|-------|-------------|
+| `size` | Minimap size `{x, y}`. Should be square to avoid distortion. |
+| `alignment` | Alignment. |
+| `offset` | Pixel offset. |
+
+## Global HUD replacement
+
+```lua
+core.hud_replace_builtin(name, hud_definition)
+```
+
+Replaces a built-in HUD element definition. `name` is one of `"breath"`, `"health"`, `"minimap"`, `"hotbar"`.

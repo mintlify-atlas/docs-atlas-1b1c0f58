@@ -1,0 +1,400 @@
+---
+title: "World format internals"
+description: "Map block serialization, node data layout, SQLite schema, and alternative database backends (LevelDB, PostgreSQL, Redis) in Luanti"
+---
+
+This page documents the on-disk format of a Luanti world, including the directory structure, the SQLite map database schema, the binary `MapBlock` serialization format, node data layout, and how to configure alternative database backends.
+
+<Info>
+  The current world format covers block serialization versions **22 through 29**. Version 29 was introduced in Luanti 5.5.0 and changed compression from zlib to zstd.
+</Info>
+
+## World directory structure
+
+A world is a directory. The name of the directory is typically used as the world name.
+
+```
+World/
+├── auth.txt          Authentication data (legacy)
+├── auth.sqlite       Authentication data (SQLite)
+├── env_meta.txt      Environment metadata
+├── ipban.txt         Banned IPs and usernames
+├── map_meta.txt      Map metadata (seed, etc.)
+├── map.sqlite        Map block data
+├── players/          Player save files
+│   ├── player1
+│   └── Foo
+└── world.mt          World metadata and configuration
+```
+
+## `world.mt` — world metadata
+
+`world.mt` is a plain-text key-value file that controls which backend each subsystem uses and stores basic world settings:
+
+```ini
+gameid = mesetint
+enable_damage = true
+creative_mode = false
+backend = sqlite3
+player_backend = sqlite3
+auth_backend = files
+mod_storage_backend = sqlite3
+server_announce = false
+load_mod_mymod = true
+world_name = Sol III
+```
+
+The `backend` key accepts: `sqlite3`, `dummy`, `leveldb`, `redis`, `postgresql`.
+
+## Map database schemas
+
+### SQLite (`map.sqlite`)
+
+The map block data is stored in a single `blocks` table. The schema changed in Luanti 5.12.0.
+
+<Tabs>
+  <Tab title="Since 5.12.0">
+    ```sql
+    CREATE TABLE `blocks` (
+        `x` INTEGER,
+        `y` INTEGER,
+        `z` INTEGER,
+        `data` BLOB NOT NULL,
+        PRIMARY KEY (`x`, `z`, `y`)
+    );
+    ```
+
+    Coordinates are stored directly as separate columns, making range queries straightforward.
+  </Tab>
+  <Tab title="Before 5.12.0">
+    ```sql
+    CREATE TABLE `blocks` (
+        `pos` INT NOT NULL PRIMARY KEY,
+        `data` BLOB
+    );
+    ```
+
+    Coordinates are packed into a single integer `pos`.
+  </Tab>
+</Tabs>
+
+#### Pre-5.12.0 position encoding
+
+In the old schema, the three block coordinates are packed into a single 64-bit integer:
+
+```c
+pos = (z << 24) + (y << 12) + x;
+// equivalently:
+pos = (z * 0x1000000) + (y * 0x1000) + x;
+```
+
+Decoding:
+
+```c
+pos = pos + 0x800800800;
+x = (pos & 0xFFF) - 0x800;
+y = ((pos >> 12) & 0xFFF) - 0x800;
+z = ((pos >> 24) & 0xFFF) - 0x800;
+```
+
+To query all blocks within an axis-aligned bounding box using the old schema:
+
+```sql
+SELECT
+  `pos`, `data`,
+  ( (`pos` + 0x800800800)        & 0xFFF) - 0x800 AS x,
+  (((`pos` + 0x800800800) >> 12) & 0xFFF) - 0x800 AS y,
+  (((`pos` + 0x800800800) >> 24) & 0xFFF) - 0x800 AS z
+FROM `blocks`
+WHERE
+  ( (`pos` + 0x800800800)        & 0xFFF) - 0x800 >= ? AND -- minx
+  ( (`pos` + 0x800800800)        & 0xFFF) - 0x800 <= ? AND -- maxx
+  (((`pos` + 0x800800800) >> 12) & 0xFFF) - 0x800 >= ? AND -- miny
+  (((`pos` + 0x800800800) >> 12) & 0xFFF) - 0x800 <= ? AND -- maxy
+  `pos` >= (? << 24) - 0x800800 AND                        -- minz
+  `pos` <= (? << 24) + 0x7FF7FF;                           -- maxz
+```
+
+### Authentication database (`auth.sqlite`)
+
+When `auth_backend = sqlite3` is set in `world.mt`, authentication is stored in `auth.sqlite`:
+
+```sql
+CREATE TABLE `auth` (
+    `id`         INTEGER PRIMARY KEY AUTOINCREMENT,
+    `name`       VARCHAR(32) UNIQUE,
+    `password`   VARCHAR(512),
+    `last_login` INTEGER
+);
+
+CREATE TABLE `user_privileges` (
+    `id`        INTEGER,
+    `privilege` VARCHAR(32),
+    PRIMARY KEY (id, privilege),
+    CONSTRAINT fk_id FOREIGN KEY (id) REFERENCES auth (id) ON DELETE CASCADE
+);
+```
+
+The `password` field stores an SRP verifier in the format `#1#<salt>#<verifier>` (both parts base64-encoded), using the 2048-bit RFC 5054 group and SHA-256. The `last_login` field is a Unix timestamp.
+
+## Alternative database backends
+
+The map, player data, authentication, and mod storage subsystems each support multiple backends. Configure them in `world.mt`.
+
+<AccordionGroup>
+  <Accordion title="LevelDB">
+    LevelDB stores each map block as a key-value pair. To use it, build Luanti with `-DENABLE_LEVELDB=ON` (the default when `libleveldb` is found).
+
+    ```ini
+    backend = leveldb
+    ```
+
+    No additional connection settings are required — LevelDB stores data in a directory alongside the world.
+  </Accordion>
+
+  <Accordion title="PostgreSQL">
+    PostgreSQL is recommended for large servers that need concurrent read access or replication. Build with `-DENABLE_POSTGRESQL=ON` and PostgreSQL 9.5 or later.
+
+    ```ini
+    backend = postgresql
+    pgsql_connection = host=127.0.0.1 port=5432 user=mt_user password=mt_password dbname=minetest
+    ```
+
+    Each subsystem has its own connection string setting:
+
+    | Setting | Subsystem |
+    |---|---|
+    | `pgsql_connection` | Map blocks |
+    | `pgsql_player_connection` | Player data |
+    | `pgsql_readonly_connection` | Read-only seed DB |
+    | `pgsql_auth_connection` | Authentication |
+    | `pgsql_mod_storage_connection` | Mod storage |
+  </Accordion>
+
+  <Accordion title="Redis">
+    Redis stores map blocks in a hash. Build with `-DENABLE_REDIS=ON`.
+
+    ```ini
+    backend = redis
+    redis_address = 127.0.0.1
+    redis_hash = luanti_world
+    redis_port = 6379
+    redis_password = hunter2
+    ```
+
+    `redis_port` and `redis_password` are optional.
+  </Accordion>
+</AccordionGroup>
+
+## MapBlock serialization format
+
+The `data` blob for each block is a binary-serialized `MapBlock`. Byte order is **big-endian** throughout.
+
+<Note>
+  Since serialization version 29 (Luanti 5.5.0), the entire block (except the version byte) is compressed with **zstd**. Earlier versions used per-section zlib compression.
+</Note>
+
+### Block header
+
+```
+u8   version                 (serialization version number)
+u8   flags                   (see flag bitmasks below)
+u16  lighting_complete       (added in version 27)
+```
+
+**Flag bitmasks:**
+
+| Bit | Name | Description |
+|---|---|---|
+| `0x01` | `is_underground` | No light obstructions above; affects sunlight propagation |
+| `0x02` | `day_night_differs` | Lighting differs between day and night; block is updated on day/night transitions |
+| `0x04` | `lighting_expired` | Lighting invalid (not used in version 27+) |
+| `0x08` | `generated` | Block has been generated; if false, mostly filled with `CONTENT_IGNORE` |
+
+**`lighting_complete` (version 27+):**
+
+12 flags indicating whether lighting is correct at each of the 6 block faces for both the day and night light banks. If a flag is false, Luanti recomputes lighting when both this block and the relevant neighbor are loaded.
+
+Bit order (LSB to MSB):
+```
+day X+, day Y+, day Z+, day Z-, day Y-, day X-,
+night X+, night Y+, night Z+, night Z-, night Y-, night X-,
+[4 unused bits, should be set to 1]
+```
+
+### Version 29+ header additions
+
+In version 29, the timestamp and name-ID mapping move to immediately after `lighting_complete`:
+
+```
+u32  timestamp               (seconds since game start; 0xffffffff = unknown)
+u8   name_id_mapping_version (always 0 for version 29)
+u16  num_name_id_mappings
+     foreach num_name_id_mappings:
+       u16  id
+       u16  name_len
+       u8[name_len]  name
+```
+
+### Node data layout
+
+Following the header are the content-width and params-width fields:
+
+```
+u8  content_width   (1 byte for version < 24, 2 bytes since version 24)
+u8  params_width    (always 2)
+```
+
+Then the node arrays for all 4096 nodes in the block (16×16×16), stored in **zlib-compressed** form before version 29:
+
+**If `content_width = 1`:**
+```
+u8[4096]   param0   (content IDs)
+u8[4096]   param1
+u8[4096]   param2
+```
+
+**If `content_width = 2`:**
+```
+u16[4096]  param0   (content IDs)
+u8[4096]   param1
+u8[4096]   param2
+```
+
+The array index for a node at local block position `(x, y, z)` is `z*256 + y*16 + x`.
+
+### Node parameters
+
+Each node has three parameters:
+
+| Parameter | Size | Description |
+|---|---|---|
+| `param0` | 1 or 2 bytes | Content ID (node type), maps to a name via the name-ID mapping |
+| `param1` | 1 byte | Light values or other node-defined use |
+| `param2` | 1 byte | Node rotation, color, or other node-defined use |
+
+**Content ID resolution:**
+- Version < 24: if `param0 < 0x80`, content ID = `param0`; otherwise content ID = `(param0 << 4) + (param2 >> 4)`
+- Version ≥ 24: content ID = `param0` (direct)
+
+### Name-ID mapping
+
+The name-ID mapping table translates numeric content IDs (as stored in `param0`) to string node names (e.g. `default:stone`). This table is stored per-block, allowing maps created with different games/mods to be read correctly.
+
+### Node metadata
+
+After the node arrays, node metadata is stored (zlib-compressed before version 29):
+
+**Version 23+ format:**
+```
+u8   version         (1 before version 28, 2 since version 28)
+u16  count
+foreach count:
+  u16  position      (z*256 + y*16 + x)
+  u32  num_vars
+  foreach num_vars:
+    u16  key_len
+    u8[key_len]  key
+    u32  val_len
+    u8[val_len]  value
+    u8   is_private   (0 = public, 1 = private; added in metadata version 2)
+  [serialized inventory]
+```
+
+### Node timers
+
+Version 25+ stores node timers after the name-ID mapping section:
+
+```
+u8   entry_size      (always 10: 2 + 4 + 4)
+u16  num_timers
+foreach num_timers:
+  u16  position      (z*256 + y*16 + x)
+  s32  timeout * 1000
+  s32  elapsed * 1000
+```
+
+### Static objects
+
+Persistent freely-moving world objects (LuaEntities) are stored as static objects:
+
+```
+u8   static_object_version   (always 0)
+u16  count
+foreach count:
+  u8   type                  (1 = test, 7 = LuaEntity)
+  s32  pos_x * 10000
+  s32  pos_y * 10000
+  s32  pos_z * 10000
+  u16  data_size
+  u8[data_size]  data
+```
+
+**LuaEntity data (`type = 7`):**
+```
+u8   compatibility_byte      (always 1)
+u16  name_len
+u8[name_len]  entity_name
+u32  static_data_len
+u8[static_data_len]  static_data
+s16  hp
+s32  velocity.x * 10000
+s32  velocity.y * 10000
+s32  velocity.z * 10000
+s32  yaw * 1000
+# Protocol version 37+:
+u8   version2               (1 or 2)
+s32  pitch * 1000
+s32  roll * 1000
+# version2 >= 2:
+u8[16]  guid
+```
+
+## Player file format
+
+Player files are plain-text key-value files stored in the `players/` directory. The filename can be anything.
+
+<Note>
+  Position values are stored as `nodes * 10`.
+</Note>
+
+```
+hp = 11
+name = celeron55
+pitch = 39.77
+position = (-5231.97,15,1961.41)
+version = 1
+yaw = 101.37
+PlayerArgsEnd
+List main 32
+Item default:torch 13
+...
+EndInventoryList
+...
+EndInventory
+```
+
+## Inventory serialization format
+
+Inventories appear in player files and node metadata. The format is line-based, using `\n` newlines.
+
+```
+List <name> <size>
+Item <itemstring>
+Item <itemstring> <count> <wear>
+Empty
+EndInventoryList
+...
+EndInventory
+```
+
+**Itemstring examples:**
+
+```
+default:dirt 5
+default:pick_wood 21323
+"default:apple" 2
+default:apple
+```
+
+The wear value for tools ranges from `0` to `65535`.

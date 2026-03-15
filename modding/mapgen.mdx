@@ -1,0 +1,337 @@
+---
+title: "Map Generation"
+description: "Overview of Luanti map generators, biome registration, ore placement, decorations, and dungeon generation."
+---
+
+Luanti ships with several built-in map generators (mapgens). Each produces a different world shape using noise-based algorithms. Mods interact with mapgen through registration functions and the `on_generated` callback.
+
+## Mapgen types
+
+<AccordionGroup>
+  <Accordion title="v5">
+    A 3D-noise based mapgen that produces varied terrain with overhangs and caves. Uses heat and humidity biomes. Recommended for most custom games.
+  </Accordion>
+  <Accordion title="v6">
+    The classic Minetest-era mapgen. Fixed biomes (grassland, desert, jungle, tundra, taiga). Does **not** use the biome registration API — biome nodes are set through mapgen aliases instead.
+  </Accordion>
+  <Accordion title="v7">
+    The default mapgen. Produces realistic terrain with ridges, plains, and rivers. Supports the biome, ore, and decoration registration APIs fully.
+  </Accordion>
+  <Accordion title="valleys">
+    Generates a landscape of valleys and hills with rivers running through them. Supports the biome API.
+  </Accordion>
+  <Accordion title="carpathian">
+    Generates mountain ranges with flat plains and carved valleys. Supports the biome API.
+  </Accordion>
+  <Accordion title="flat">
+    Generates a completely flat world at y=0. Supports biomes, ores, and decorations but no terrain variation.
+  </Accordion>
+  <Accordion title="fractal">
+    Generates a world based on a 3D fractal shape. Unusual terrain with little practical use for games.
+  </Accordion>
+  <Accordion title="singlenode">
+    Fills the entire world with a single node type. Used for custom worldgen driven entirely by Lua. Set the fill node with:
+
+    ```lua
+    core.register_alias("mapgen_singlenode", "default:stone")
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Mapgen aliases
+
+Aliases tell the mapgen which game nodes to use for essential terrain elements. Set these early in your game's `init.lua`.
+
+### Non-V6 mapgens (v5, v7, valleys, carpathian, flat, fractal)
+
+```lua
+-- Essential
+core.register_alias("mapgen_stone", "default:stone")
+core.register_alias("mapgen_water_source", "default:water_source")
+core.register_alias("mapgen_river_water_source", "default:river_water")
+
+-- Optional
+core.register_alias("mapgen_lava_source", "default:lava_source")
+```
+
+### V6 mapgen aliases
+
+V6 does not use the biome API, so more aliases are required:
+
+```lua
+-- Essential
+core.register_alias("mapgen_stone",          "default:stone")
+core.register_alias("mapgen_water_source",   "default:water_source")
+core.register_alias("mapgen_lava_source",    "default:lava_source")
+core.register_alias("mapgen_dirt",           "default:dirt")
+core.register_alias("mapgen_dirt_with_grass","default:dirt_with_grass")
+core.register_alias("mapgen_sand",           "default:sand")
+core.register_alias("mapgen_tree",           "default:tree")
+core.register_alias("mapgen_leaves",         "default:leaves")
+core.register_alias("mapgen_apple",          "default:apple")
+core.register_alias("mapgen_cobble",         "default:cobble")
+
+-- Optional
+core.register_alias("mapgen_gravel",         "default:gravel")
+core.register_alias("mapgen_desert_stone",   "default:desert_stone")
+core.register_alias("mapgen_desert_sand",    "default:desert_sand")
+core.register_alias("mapgen_snow",           "default:snow")
+core.register_alias("mapgen_snowblock",      "default:snowblock")
+core.register_alias("mapgen_ice",            "default:ice")
+core.register_alias("mapgen_jungletree",     "default:jungletree")
+core.register_alias("mapgen_jungleleaves",   "default:jungleleaves")
+core.register_alias("mapgen_pine_tree",      "default:pine_tree")
+core.register_alias("mapgen_pine_needles",   "default:pine_needles")
+```
+
+## Biome registration
+
+Biomes are registered with `core.register_biome`. The engine uses a Voronoi diagram on heat and humidity axes to distribute biomes.
+
+```lua
+core.register_biome({
+    name = "tundra",
+
+    -- Surface and subsurface nodes
+    node_dust        = "default:snow",
+    node_top         = "default:dirt_with_snow",
+    depth_top        = 1,
+    node_filler      = "default:permafrost",
+    depth_filler     = 3,
+    node_stone       = "default:bluestone",
+
+    -- Water surface layer (e.g. ice)
+    node_water_top   = "default:ice",
+    depth_water_top  = 10,
+
+    -- River
+    node_river_water = "default:ice",
+    node_riverbed    = "default:gravel",
+    depth_riverbed   = 2,
+
+    -- Cave liquids (replaces old noise-based lava/water caves)
+    node_cave_liquid = {"default:water_source", "default:lava_source"},
+
+    -- Dungeon nodes for this biome
+    node_dungeon       = "default:cobble",
+    node_dungeon_alt   = "default:mossycobble",
+    node_dungeon_stair = "stairs:stair_cobble",
+
+    -- Elevation range
+    y_max = 31000,
+    y_min = 1,
+
+    -- Biome blending with the biome above
+    vertical_blend = 8,
+
+    -- Voronoi placement parameters
+    heat_point     = 0,
+    humidity_point = 50,
+})
+```
+
+<Tip>
+  You can define biomes with XYZ bounds instead of just Y bounds by using `min_pos` and `max_pos` vectors.
+</Tip>
+
+## Ore registration
+
+Ores are registered with `core.register_ore`. The `ore_type` controls the distribution algorithm.
+
+<Tabs>
+  <Tab title="scatter (default)">
+    Randomly places clusters at independent positions. The most common type.
+
+    ```lua
+    core.register_ore({
+        ore_type       = "scatter",
+        ore            = "default:stone_with_coal",
+        wherein        = "default:stone",
+        clust_scarcity = 8 * 8 * 8,  -- 1-in-512 chance per node
+        clust_num_ores = 8,
+        clust_size     = 3,
+        y_min          = -31000,
+        y_max          = 64,
+        biomes         = {"taiga", "tundra"},
+    })
+    ```
+  </Tab>
+  <Tab title="sheet">
+    Creates a horizontal blob sheet according to 2D noise.
+
+    ```lua
+    core.register_ore({
+        ore_type             = "sheet",
+        ore                  = "default:gravel",
+        wherein              = "default:stone",
+        column_height_min    = 1,
+        column_height_max    = 4,
+        column_midpoint_factor = 0.5,
+        y_min = -10,
+        y_max = 60,
+        noise_params = {
+            offset = 0, scale = 1,
+            spread = {x=100, y=100, z=100},
+            seed = 12, octaves = 3, persistence = 0.7,
+        },
+        noise_threshold = 0.5,
+    })
+    ```
+  </Tab>
+  <Tab title="vein">
+    Creates branching veins. Computationally expensive — use sparingly.
+
+    ```lua
+    core.register_ore({
+        ore_type        = "vein",
+        ore             = "default:stone_with_gold",
+        wherein         = "default:stone",
+        random_factor   = 1.0,
+        y_min = -31000,
+        y_max = -64,
+        noise_params = {
+            offset = 0, scale = 3,
+            spread = {x=200, y=200, z=200},
+            seed = 5390, octaves = 4,
+            persistence = 0.5, lacunarity = 2.0,
+            flags = "eased",
+        },
+        noise_threshold = 1.6,
+    })
+    ```
+  </Tab>
+  <Tab title="stratum">
+    A continuous horizontal strata spanning the world.
+
+    ```lua
+    core.register_ore({
+        ore_type          = "stratum",
+        ore               = "default:sandstone",
+        wherein           = "default:stone",
+        clust_scarcity    = 1,  -- solid coverage
+        stratum_thickness = 8,
+        y_min = -10,
+        y_max = 10,
+    })
+    ```
+  </Tab>
+</Tabs>
+
+### Ore types summary
+
+| Type | Description |
+|------|-------------|
+| `scatter` | Random clusters; most common |
+| `sheet` | 2D-noise shaped horizontal sheet |
+| `puff` | Cloud-shaped puffs |
+| `blob` | Deformed sphere shaped by 3D noise |
+| `vein` | Branching veins (~200× more expensive) |
+| `stratum` | Continuous world-spanning horizontal layer |
+
+## Decoration registration
+
+Decorations are placed on top of terrain surfaces during generation.
+
+<Tabs>
+  <Tab title="simple">
+    A single-node tall column (grass, flowers, cacti, etc.).
+
+    ```lua
+    core.register_decoration({
+        deco_type  = "simple",
+        place_on   = "default:dirt_with_grass",
+        sidelen    = 8,
+        fill_ratio = 0.02,
+        biomes     = {"temperate"},
+        y_min = 1,
+        y_max = 31000,
+        decoration = "default:grass",
+        height     = 1,
+        height_max = 3,
+    })
+    ```
+  </Tab>
+  <Tab title="schematic">
+    Places a saved `.mts` schematic or inline table.
+
+    ```lua
+    core.register_decoration({
+        deco_type = "schematic",
+        place_on  = "default:dirt_with_grass",
+        sidelen   = 16,
+        fill_ratio = 0.001,
+        biomes    = {"temperate"},
+        y_min = 1,
+        y_max = 31000,
+        schematic = core.get_modpath("mymod") .. "/schematics/oak.mts",
+        flags = "place_center_x, place_center_z",
+        rotation = "random",
+    })
+    ```
+  </Tab>
+  <Tab title="lsystem">
+    Generates an L-system tree at the decoration point.
+
+    ```lua
+    core.register_decoration({
+        deco_type = "lsystem",
+        place_on  = "default:dirt_with_grass",
+        sidelen   = 16,
+        fill_ratio = 0.001,
+        biomes    = {"temperate"},
+        y_min = 1,
+        y_max = 31000,
+        treedef = {
+            axiom     = "FFFFFAFFBF",
+            rules_a   = "[&&&FFFFF&&FFFF][&&&++++FFFFF&&FFFF]",
+            rules_b   = "[&&&++FFFFF&&FFFF][&&&--FFFFF&&FFFF]",
+            trunk     = "default:tree",
+            leaves    = "default:leaves",
+            angle     = 30,
+            iterations = 2,
+            random_level = 0,
+            trunk_type = "single",
+            thin_branches = true,
+            fruit = "default:apple",
+            fruit_chance = 10,
+        },
+    })
+    ```
+  </Tab>
+</Tabs>
+
+## Dungeon registration
+
+Dungeons are generated automatically by mapgens that support them. Node selection is controlled via biome definitions:
+
+```lua
+-- Inside core.register_biome()
+node_dungeon       = "default:cobble",        -- walls and floor
+node_dungeon_alt   = "default:mossycobble",   -- random variant blocks
+node_dungeon_stair = "stairs:stair_cobble",   -- staircases
+```
+
+If these are not set, the engine falls back to the `mapgen_cobble` alias, then to the biome's `node_stone`.
+
+## on_generated callback
+
+Run custom Lua code after each mapchunk is generated:
+
+```lua
+core.register_on_generated(function(minp, maxp, seed)
+    -- minp, maxp: bounding positions of the generated chunk
+    -- seed: deterministic seed for this chunk
+    local vm, emin, emax = core.get_mapgen_object("voxelmanip")
+    local data = vm:get_data()
+    local area = VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+
+    -- modify data...
+
+    vm:set_data(data)
+    vm:write_to_map(true) -- true = recalculate lighting
+end)
+```
+
+<Note>
+  The `minp`/`maxp` of `on_generated` are the *requested* chunk bounds. The VoxelManip area is slightly larger (MapBlock-aligned). Always use `emin`/`emax` from `get_mapgen_object("voxelmanip")` for indexing.
+</Note>

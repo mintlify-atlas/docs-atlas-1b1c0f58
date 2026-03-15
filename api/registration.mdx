@@ -1,0 +1,440 @@
+---
+title: "Registration Functions"
+description: "All core registration functions: nodes, craft items, tools, crafts, entities, ABMs, LBMs, and global callbacks."
+---
+
+## Overview
+
+Registration functions must be called **only at load time** — in the top-level scope of `init.lua`. They populate the engine's internal registries and cannot be meaningfully called from inside callbacks.
+
+<Warning>
+Passing a table that has already been used for another registration to these functions will modify that table. Always pass a fresh table literal.
+</Warning>
+
+## Item and node registration
+
+### `core.register_node`
+
+```lua
+core.register_node(name, nodedef)
+```
+
+Registers a node (a voxel that can be placed in the world) with its definition.
+
+<ParamField path="name" type="string" required>
+  The node name, e.g. `"mymod:stone"`. Must follow `modname:whatever` naming.
+</ParamField>
+
+<ParamField path="nodedef" type="table" required>
+  Node definition table. See [Node Definitions](/api/nodes) for full field reference.
+</ParamField>
+
+```lua
+core.register_node("mymod:stone", {
+    description = "My Stone",
+    tiles = {"mymod_stone.png"},
+    groups = {cracky = 3},
+})
+```
+
+### `core.register_craftitem`
+
+```lua
+core.register_craftitem(name, itemdef)
+```
+
+Registers a craft item (an item with no special node or tool properties).
+
+<ParamField path="name" type="string" required>
+  The item name, e.g. `"mymod:stick"`.
+</ParamField>
+
+<ParamField path="itemdef" type="table" required>
+  Item definition table. See [Item Definitions](/api/items).
+</ParamField>
+
+### `core.register_tool`
+
+```lua
+core.register_tool(name, tooldef)
+```
+
+Registers a tool item. Tools have a wear property and tool capabilities.
+
+<ParamField path="name" type="string" required>
+  The tool name, e.g. `"mymod:pick"`.
+</ParamField>
+
+<ParamField path="tooldef" type="table" required>
+  Tool definition table. Includes all item definition fields plus `tool_capabilities`. See [Item Definitions](/api/items).
+</ParamField>
+
+### `core.override_item`
+
+```lua
+core.override_item(name, redefinition, del_fields)
+```
+
+Overrides fields of an already-registered item.
+
+<ParamField path="name" type="string" required>
+  Name of the item to override. Must already be defined.
+</ParamField>
+
+<ParamField path="redefinition" type="table" required>
+  Table of `[fieldname] = new_value` pairs to overwrite or add.
+</ParamField>
+
+<ParamField path="del_fields" type="table">
+  List of field names to set to `nil` (delete) from the original definition.
+</ParamField>
+
+```lua
+-- Set light_source on mese block and remove its sounds
+core.override_item("default:mese",
+    {light_source = core.LIGHT_MAX},
+    {"sounds"}
+)
+```
+
+### `core.unregister_item`
+
+```lua
+core.unregister_item(name)
+```
+
+Unregisters an item, removing it from `core.registered_items` and the appropriate sub-table.
+
+## Entity registration
+
+### `core.register_entity`
+
+```lua
+core.register_entity(name, entity_definition)
+```
+
+Registers a Lua entity type.
+
+<ParamField path="name" type="string" required>
+  Entity name, e.g. `"mymod:boat"`.
+</ParamField>
+
+<ParamField path="entity_definition" type="table" required>
+  Entity definition table.
+  <Expandable title="entity_definition fields">
+    <ResponseField name="initial_properties" type="table">
+      Object properties applied once when the entity is spawned.
+    </ResponseField>
+    <ResponseField name="on_activate" type="function(self, staticdata, dtime_s)">
+      Called when the object is instantiated. `dtime_s` is time elapsed while unloaded.
+    </ResponseField>
+    <ResponseField name="on_deactivate" type="function(self, removal)">
+      Called before the object is removed or unloaded.
+    </ResponseField>
+    <ResponseField name="on_step" type="function(self, dtime, moveresult)">
+      Called every server tick after movement and collision processing.
+    </ResponseField>
+    <ResponseField name="on_punch" type="function(self, puncher, time_from_last_punch, tool_capabilities, dir, damage)">
+      Called when somebody punches the object.
+    </ResponseField>
+    <ResponseField name="on_death" type="function(self, killer)">
+      Called when the entity dies.
+    </ResponseField>
+    <ResponseField name="on_rightclick" type="function(self, clicker)">
+      Called when a player right-clicks the entity.
+    </ResponseField>
+    <ResponseField name="get_staticdata" type="function(self) -> string">
+      Called when saving the entity. Return a string that will be passed as `staticdata` to `on_activate` when the entity is loaded again.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```lua
+core.register_entity("mymod:fireball", {
+    initial_properties = {
+        visual = "sprite",
+        textures = {"mymod_fireball.png"},
+        physical = true,
+    },
+    on_step = function(self, dtime)
+        -- move and check for collisions
+    end,
+})
+```
+
+## ABM and LBM
+
+### `core.register_abm`
+
+```lua
+core.register_abm(abm_definition)
+```
+
+An **Active Block Modifier (ABM)** is called continuously and randomly for specific nodes in active mapblocks.
+
+<ParamField path="abm_definition" type="table" required>
+  <Expandable title="ABM definition fields">
+    <ResponseField name="label" type="string">
+      Descriptive label for profiling (optional).
+    </ResponseField>
+    <ResponseField name="nodenames" type="table" required>
+      List of node names (or `group:groupname`) to apply the action to.
+    </ResponseField>
+    <ResponseField name="neighbors" type="table">
+      Only trigger when one of these nodes is adjacent.
+    </ResponseField>
+    <ResponseField name="without_neighbors" type="table">
+      Only trigger when none of these nodes is adjacent.
+    </ResponseField>
+    <ResponseField name="interval" type="number">
+      Operation interval in seconds.
+    </ResponseField>
+    <ResponseField name="chance" type="number">
+      Probability of triggering per node per interval is `1 / chance`.
+    </ResponseField>
+    <ResponseField name="min_y" type="number">
+      Minimum Y level where the ABM will be processed.
+    </ResponseField>
+    <ResponseField name="max_y" type="number">
+      Maximum Y level where the ABM will be processed.
+    </ResponseField>
+    <ResponseField name="catch_up" type="boolean">
+      If true, temporarily reduces `chance` when returning to an unattended area.
+    </ResponseField>
+    <ResponseField name="action" type="function(pos, node, active_object_count, active_object_count_wider)" required>
+      Function triggered for each qualifying node.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+```lua
+core.register_abm({
+    label = "Lava cooling",
+    nodenames = {"default:lava_source"},
+    neighbors = {"default:water_source", "default:water_flowing"},
+    interval = 10.0,
+    chance = 50,
+    action = function(pos, node, aoc, aocw)
+        core.set_node(pos, {name = "default:obsidian"})
+    end,
+})
+```
+
+### `core.register_lbm`
+
+```lua
+core.register_lbm(lbm_definition)
+```
+
+A **Loading Block Modifier (LBM)** is called for specific nodes when a mapblock containing them is **activated**.
+
+<ParamField path="lbm_definition" type="table" required>
+  <Expandable title="LBM definition fields">
+    <ResponseField name="label" type="string">
+      Descriptive label for profiling (optional).
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Unique LBM identifier, e.g. `"modname:upgrade_doors"`. Required for `run_at_every_load = false` to work.
+    </ResponseField>
+    <ResponseField name="nodenames" type="table" required>
+      Node names or groups to trigger on.
+    </ResponseField>
+    <ResponseField name="run_at_every_load" type="boolean">
+      If false (default), the LBM only runs on mapblocks the first time they are activated after the LBM was introduced. If true, runs every time a mapblock is activated.
+    </ResponseField>
+    <ResponseField name="action" type="function(pos, node, dtime_s)">
+      Called for each qualifying node.
+    </ResponseField>
+    <ResponseField name="bulk_action" type="function(pos_list, dtime_s)">
+      Alternative to `action`. Called with all matching positions at once. Available since 5.10.0.
+    </ResponseField>
+  </Expandable>
+</ParamField>
+
+## Craft registration
+
+### `core.register_craft`
+
+```lua
+core.register_craft(recipe)
+```
+
+Registers a crafting recipe. The recipe type is determined by the `type` field.
+
+<Tabs>
+  <Tab title="Shaped">
+    ```lua
+    core.register_craft({
+        output = "example:stone_pickaxe",
+        recipe = {
+            {"example:stone", "example:stone", "example:stone"},
+            {"",              "example:stick", ""             },
+            {"",              "example:stick", ""             },
+        },
+    })
+    ```
+  </Tab>
+  <Tab title="Shapeless">
+    ```lua
+    core.register_craft({
+        type = "shapeless",
+        output = "example:mushroom_stew",
+        recipe = {
+            "example:bowl",
+            "example:mushroom_brown",
+            "example:mushroom_red",
+        },
+    })
+    ```
+  </Tab>
+  <Tab title="Cooking">
+    ```lua
+    core.register_craft({
+        type = "cooking",
+        output = "example:glass",
+        recipe = "example:sand",
+        cooktime = 3.0,
+    })
+    ```
+  </Tab>
+  <Tab title="Fuel">
+    ```lua
+    core.register_craft({
+        type = "fuel",
+        recipe = "example:coal_lump",
+        burntime = 20.0,
+    })
+    ```
+  </Tab>
+</Tabs>
+
+### `core.clear_craft`
+
+```lua
+core.clear_craft(recipe)
+```
+
+Erases an existing craft recipe based on either its output item or input recipe. Specify only `output` or `recipe` — not both.
+
+## Alias registration
+
+### `core.register_alias`
+
+```lua
+core.register_alias(alias, original_name)
+```
+
+Adds an alias so that `alias` refers to `original_name`. Does nothing if an item named `alias` already exists.
+
+### `core.register_alias_force`
+
+```lua
+core.register_alias_force(alias, original_name)
+```
+
+Same as `register_alias`, but unregisters any existing item named `alias` first.
+
+## Global callback registration
+
+All callback registration functions must also be called **only at load time**.
+
+<AccordionGroup>
+  <Accordion title="Server lifecycle">
+    ```lua
+    core.register_globalstep(function(dtime) end)
+    -- Called every server step (~0.1s). dtime = time since last step.
+
+    core.register_on_mods_loaded(function() end)
+    -- Called after all mods have loaded, before media cache and alias handling.
+
+    core.register_on_shutdown(function() end)
+    -- Called during server shutdown before players are kicked.
+    ```
+  </Accordion>
+
+  <Accordion title="Player join/leave">
+    ```lua
+    core.register_on_newplayer(function(player) end)
+    -- Called when a new player enters the world for the first time.
+
+    core.register_on_prejoinplayer(function(name, ip) end)
+    -- Called before authentication. Return a string to disconnect the client.
+
+    core.register_on_joinplayer(function(player, last_login) end)
+    -- Called when a player joins.
+
+    core.register_on_leaveplayer(function(player, timed_out) end)
+    -- Called when a player leaves. Not called on shutdown.
+    ```
+  </Accordion>
+
+  <Accordion title="Player damage and death">
+    ```lua
+    core.register_on_punchplayer(
+        function(player, hitter, time_from_last_punch, tool_capabilities, dir, damage) end
+    )
+    -- Called when a player is punched. Return true to prevent default damage.
+
+    core.register_on_player_hpchange(function(player, hp_change, reason) end, modifier)
+    -- Called when the player is healed or damaged.
+
+    core.register_on_dieplayer(function(player, reason) end)
+    -- Called when a player dies.
+
+    core.register_on_respawnplayer(function(player) end)
+    -- Called before player is repositioned on respawn. Return true to override.
+    ```
+  </Accordion>
+
+  <Accordion title="Node events">
+    ```lua
+    core.register_on_placenode(
+        function(pos, newnode, placer, oldnode, itemstack, pointed_thing) end
+    )
+    -- Called after a node is placed. Return true to keep itemstack.
+    -- Prefer on_construct / after_place_node in node definitions.
+
+    core.register_on_dignode(function(pos, oldnode, digger) end)
+    -- Called after a node is dug.
+    -- Prefer on_destruct / after_dig_node in node definitions.
+
+    core.register_on_punchnode(function(pos, node, puncher, pointed_thing) end)
+    -- Called when a node is punched.
+
+    core.register_on_generated(function(minp, maxp, blockseed) end)
+    -- Called after a chunk is generated and written to map.
+    -- Avoid if possible; consider mapgen environment instead.
+    ```
+  </Accordion>
+
+  <Accordion title="Chat and formspec">
+    ```lua
+    core.register_on_chat_message(function(name, message) end)
+    -- Called when a player sends a chat message. Return true to suppress.
+
+    core.register_on_player_receive_fields(
+        function(player, formname, fields) end
+    )
+    -- Called when a player submits a formspec (non-node-metadata).
+    -- Return true to stop further handlers.
+    ```
+  </Accordion>
+
+  <Accordion title="Crafting">
+    ```lua
+    core.register_on_craft(
+        function(itemstack, player, old_craft_grid, craft_inv) end
+    )
+    -- Called when a player crafts something. Return an ItemStack to change the output.
+
+    core.register_craft_predict(
+        function(itemstack, player, old_craft_grid, craft_inv) end
+    )
+    -- Same, but called before crafting for prediction. Should not change state.
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Biome, ore, and decoration registration
+
+See the [Mapgen API](/api/mapgen-api) page for `core.register_biome`, `core.register_ore`, `core.register_decoration`, and `core.register_mapgen_script`.

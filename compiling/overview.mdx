@@ -1,0 +1,99 @@
+---
+title: "Compiling overview"
+description: "Overview of building Luanti from source, including all CMake configuration options."
+---
+
+Luanti uses [CMake](https://cmake.org/) as its build system. You can compile both the client and the dedicated server from the same source tree.
+
+<CardGroup cols={3}>
+  <Card title="Linux" icon="linux" href="/compiling/linux">
+    Build on Debian, Ubuntu, Fedora, Arch, openSUSE, Alpine, or Void.
+  </Card>
+  <Card title="Windows" icon="windows" href="/compiling/windows">
+    Build on Windows using MSVC and vcpkg.
+  </Card>
+  <Card title="macOS" icon="apple" href="/compiling/macos">
+    Build on macOS using Homebrew and CMake or Xcode.
+  </Card>
+</CardGroup>
+
+## CMake options
+
+### General options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `BUILD_CLIENT` | `TRUE` | Build the Luanti client |
+| `BUILD_SERVER` | `FALSE` | Build the Luanti dedicated server |
+| `BUILD_UNITTESTS` | `TRUE` | Build unit test sources |
+| `BUILD_BENCHMARKS` | `FALSE` | Build benchmark sources |
+| `BUILD_DOCUMENTATION` | `TRUE` | Build Doxygen documentation |
+| `CMAKE_BUILD_TYPE` | `Release` | Build type (see below) |
+| `PRECOMPILE_HEADERS` | `FALSE` | Precompile some headers (experimental; requires CMake 3.16+) |
+| `RUN_IN_PLACE` | `FALSE` | Create a portable install — worlds and settings stored in the current directory |
+| `ENABLE_UPDATE_CHECKER` | `TRUE` | Enable update checks by default |
+| `INSTALL_DEVTEST` | `FALSE` | Install the Development Test game alongside Luanti |
+| `VERSION_EXTRA` | _(empty)_ | Text appended to the version string (e.g. `VERSION_EXTRA=foobar` → `Luanti 5.10.0-foobar`) |
+
+### Build types
+
+Pass the desired type with `-DCMAKE_BUILD_TYPE=<type>`:
+
+| Type | Description |
+|------|-------------|
+| `Release` | Optimized release build (default) |
+| `Debug` | Debug build — slower but far more useful in a debugger |
+| `SemiDebug` | Partially optimized debug build |
+| `RelWithDebInfo` | Release build with debug information |
+| `MinSizeRel` | Release build compiled with `-Os` to minimize executable size |
+
+### SDL options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `USE_SDL2_STATIC` | `TRUE` | Link with `SDL2::SDL2-static` instead of `SDL2::SDL2` |
+| `USE_SDL3` | `FALSE` | Build with SDL3 (experimental) |
+| `USE_SDL3_STATIC` | `TRUE` | Link with `SDL3::SDL3-static` instead of `SDL3::SDL3-shared` |
+
+### Feature flags
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `ENABLE_CURL` | `ON` | Build with cURL — enables server list, content browser, and more |
+| `ENABLE_CURSES` | `ON` | Build with (n)curses — enables a server-side terminal (`--terminal`) |
+| `ENABLE_GETTEXT` | `ON` | Build with Gettext — enables translations |
+| `ENABLE_LEVELDB` | `ON` | Build with LevelDB — enables the LevelDB map backend |
+| `ENABLE_POSTGRESQL` | `ON` | Build with libpq — enables the PostgreSQL map backend (9.5+ recommended) |
+| `ENABLE_REDIS` | `ON` | Build with libhiredis — enables the Redis map backend |
+| `ENABLE_SPATIAL` | `ON` | Build with LibSpatial — speeds up AreaStores |
+| `ENABLE_OPENSSL` | `ON` | Build with OpenSSL — speeds up SHA1 and SHA2 hashing |
+| `ENABLE_SOUND` | `ON` | Build with OpenAL, libogg & libvorbis — enables in-game sounds |
+| `ENABLE_LTO` | _(varies)_ | Build with IPO/LTO optimizations |
+| `ENABLE_LUAJIT` | `ON` | Build with LuaJIT (much faster than non-JIT Lua) |
+| `ENABLE_PROMETHEUS` | `OFF` | Build with Prometheus metrics exporter (listens on tcp/30000 by default) |
+| `ENABLE_SYSTEM_GMP` | `ON` | Use GMP from the system (much faster than bundled mini-GMP) |
+| `ENABLE_SYSTEM_JSONCPP` | `ON` | Use JsonCPP from the system |
+
+### Profiling
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `USE_GPROF` | `FALSE` | Enable profiling with GProf |
+| `BUILD_WITH_TRACY` | `FALSE` | Fetch and build with the Tracy profiler client |
+| `FETCH_TRACY_GIT_TAG` | `master` | Git tag used when fetching Tracy — match your Tracy server (GUI) version |
+
+## Listing all CMake options
+
+To see every available CMake option and its current value:
+
+```bash
+cmake . -LH
+```
+
+## Building only the server
+
+To build a dedicated server without the client:
+
+```bash
+cmake . -DBUILD_SERVER=TRUE -DBUILD_CLIENT=FALSE
+```
